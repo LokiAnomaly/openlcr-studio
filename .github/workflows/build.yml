@@ -29,6 +29,11 @@ jobs:
       - name: Publish (standalone)
         run: dotnet publish OpenLcrStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out/standalone
 
+      - name: Include the license
+        run: |
+          Copy-Item LICENSE out/framework
+          Copy-Item LICENSE out/standalone
+
       - uses: actions/upload-artifact@v7
         with:
           name: OpenLCR-Studio
