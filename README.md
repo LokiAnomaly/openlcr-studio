@@ -23,6 +23,7 @@ and is not the upstream author's flasher.
 - **Build** the firmware with LLVM, optionally with a fixed build date.
 - **Flash** the tester over USB, with progress and a confirmation step.
 - **Measure** components and Zener diodes from the PC, and export the results as CSV.
+- **Live tools** for continuity, resistance, potentiometers, DHT sensors and IR remotes.
 - **Check** an image without sending anything to the tester.
 - **Download** the upstream source from GitHub inside the app.
 - Fluent theme that follows your Windows light or dark mode and accent colour.
@@ -112,6 +113,19 @@ its COM port and press **Connect**.
 
 Discharge capacitors before inserting them.
 
+The **Live tools** tab keeps measuring until you press **Stop**:
+
+| Tool | Shows |
+| --- | --- |
+| Continuity | Resistance and pins, with an optional beep on the PC (the tester is silent in PC Mode) |
+| Live resistance | The current value |
+| Potentiometer | Wiper position, total and leg resistance, track condition |
+| DHT11 / DHT22 | Temperature, humidity and the detected pinout |
+| IR remote | Protocol, address and command of the last five buttons |
+
+**Hold** freezes a reading. Leaving the tool, disconnecting or closing the app
+stops it on the tester. Only test unpowered parts and circuits.
+
 This page does not need Python, LLVM or the firmware source. It implements
 [PC-link v1](https://github.com/lefterisgar/openlcr-p1/blob/main/docs/protocols/usb-companion.md)
 from the upstream project. It is not
@@ -128,7 +142,7 @@ the tooling of a newer version:
 py check_compat.py C:\path\to\openlcr-p1
 ```
 
-The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.1.0`
+The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.2.0`
 creates a release.
 
 ## License

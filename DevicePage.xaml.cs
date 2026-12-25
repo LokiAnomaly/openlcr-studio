@@ -32,7 +32,7 @@ public partial class DevicePage : UserControl
         Update();
     }
 
-    /// <summary>True while a request is waiting for the tester.</summary>
+    /// <summary>True while connecting or waiting for a measurement or command.</summary>
     public bool IsBusy => _busy;
 
     public void RefreshPorts()
@@ -54,10 +54,20 @@ public partial class DevicePage : UserControl
         Update();
     }
 
-    /// <summary>Closes the port. The tester stays in PC Mode.</summary>
+    /// <summary>Stops any live tool and closes the port. The tester stays in PC Mode.</summary>
     public void Disconnect()
     {
         if (_busy) return;
+        StopToolNow();
+        Close();
+    }
+
+    private void Close()
+    {
+        _liveCancel?.Cancel();
+        _tool = null;
+        _held = false;
+        LiveCard.Visibility = Visibility.Collapsed; // never leave an old reading looking live
         _link?.Dispose();
         _link = null;
         _info = null;
@@ -76,6 +86,7 @@ public partial class DevicePage : UserControl
         ZenerButton.IsEnabled = !_busy && _info?.CanTestZener == true;
         Progress.Visibility = _busy && connected ? Visibility.Visible : Visibility.Collapsed;
         HistoryCard.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateToolControls();
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => Update();
@@ -146,8 +157,9 @@ public partial class DevicePage : UserControl
     {
         if (_busy || _link is not { } link) return;
         ClearNotice?.Invoke();
-        if (await RequestAsync(() => { link.EndSession(); return "done"; }) is null) return;
-        Disconnect();
+        _liveCancel?.Cancel();
+        if (!await CommandAsync(link.EndSession)) return;
+        Close(); // ending the session already stopped any live tool
         Status.Text = "The tester left PC Mode.";
     }
 
@@ -162,10 +174,7 @@ public partial class DevicePage : UserControl
         }
         catch (Exception e) when (e is TimeoutException or IOException)
         {
-            _busy = false;
-            Disconnect();
-            Notify?.Invoke(Severity.Critical, "Lost the tester",
-                $"{e.Message} Check that it still shows PC Mode, then connect again.");
+            Lost(e);
             return null;
         }
         finally
@@ -173,6 +182,18 @@ public partial class DevicePage : UserControl
             _busy = false;
             Update();
         }
+    }
+
+    private async Task<bool> CommandAsync(Action command) =>
+        await RequestAsync(() => { command(); return "done"; }) != null;
+
+    /// <summary>Drops a connection that stopped answering, without sending anything more.</summary>
+    private void Lost(Exception e)
+    {
+        _busy = false;
+        Close();
+        Notify?.Invoke(Severity.Critical, "Lost the tester",
+            $"{e.Message} Check that it still shows PC Mode, then connect again.");
     }
 
     private void Show(Measurement result)

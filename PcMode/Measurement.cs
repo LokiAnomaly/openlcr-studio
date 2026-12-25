@@ -188,7 +188,8 @@ public sealed record Measurement(string Component, IReadOnlyList<Reading> Readin
     /// <summary>Four significant digits with an SI prefix, for example 4.7 kΩ.</summary>
     public static string Si(double value, string unit)
     {
-        if (value == 0 || !double.IsFinite(value)) return $"0 {unit}";
+        // The tester shows an unmeasurably small capacitance as 0 pF.
+        if (value == 0 || !double.IsFinite(value)) return unit == "F" ? "0 pF" : $"0 {unit}";
         string[] prefixes = ["p", "n", "µ", "m", "", "k", "M", "G"];
         var group = Math.Clamp((int)Math.Floor(Math.Log10(Math.Abs(value)) / 3), -4, 3);
         var scaled = value / Math.Pow(1000, group);

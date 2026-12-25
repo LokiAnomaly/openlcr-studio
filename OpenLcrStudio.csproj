@@ -9,7 +9,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>OpenLCR-Studio</AssemblyName>
     <RootNamespace>OpenLcrGui</RootNamespace>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <!-- WPF still marks the Fluent ThemeMode API as experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>

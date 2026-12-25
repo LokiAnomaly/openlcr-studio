@@ -11,6 +11,9 @@ public interface ISerialLine : IDisposable
     int Read(byte[] buffer, int timeoutMs);
 }
 
+/// <summary>Function IDs of PC-link v1.</summary>
+public enum DeviceFunction : byte { Component = 1, Zener, Continuity, LiveResistance, Potentiometer, Dht, Ir }
+
 /// <summary>A reply that does not follow PC-link v1, or an error status from the tester.</summary>
 public sealed class PcLinkException(string message) : IOException(message);
 
@@ -18,19 +21,24 @@ public sealed record DeviceInfo(string Firmware, uint Capabilities)
 {
     public bool CanTestComponents => (Capabilities & 0x001) != 0;
     public bool CanTestZener => (Capabilities & 0x002) != 0;
+
+    /// <summary>Capability bit n stands for function n + 1.</summary>
+    public bool Supports(DeviceFunction function) => (Capabilities & (1u << ((int)function - 1))) != 0;
 }
 
 /// <summary>
 /// Host side of PC-link v1 (docs/protocols/usb-companion.md in openlcr-p1).
-/// Calls block and must not overlap: the protocol allows one request at a time.
+/// Calls block. The protocol allows one request at a time, so they take turns.
 /// </summary>
 public sealed class PcLink(ISerialLine line) : IDisposable
 {
-    private const byte Hello = 0x01, SessionEnd = 0x03, FunctionStart = 0x10, ResultGet = 0x12;
+    private const byte Hello = 0x01, SessionEnd = 0x03, FunctionStart = 0x10, FunctionStop = 0x11, ResultGet = 0x12,
+        ManualGet = 0x20, ManualHold = 0x21, IrGet = 0x28, IrHistoryGet = 0x29, IrReset = 0x2A;
     private const int ReplyTimeoutMs = 1500;
     // Component and Zener tests only answer once the measurement is finished.
     private const int TestTimeoutMs = 30_000;
 
+    private readonly object _turn = new();
     private readonly List<byte> _received = [];
     private byte _sequence;
 
@@ -53,7 +61,26 @@ public sealed class PcLink(ISerialLine line) : IDisposable
     /// <summary>Tells the tester to leave PC Mode.</summary>
     public void EndSession() => Request(SessionEnd, [], ReplyTimeoutMs);
 
-    public void Dispose() => line.Dispose();
+    /// <summary>Starts a live tool. The tester keeps running it until stopped.</summary>
+    public void Start(DeviceFunction function) => Request(FunctionStart, [(byte)function], ReplyTimeoutMs);
+
+    public void Stop() => Request(FunctionStop, [], ReplyTimeoutMs);
+
+    public void Hold(bool hold) => Request(ManualHold, [hold ? (byte)1 : (byte)0], ReplyTimeoutMs);
+
+    /// <summary>Reading of the running continuity, resistance, potentiometer or DHT tool.</summary>
+    public byte[] ReadManual() => Request(ManualGet, [], ReplyTimeoutMs);
+
+    public byte[] ReadIr() => Request(IrGet, [], ReplyTimeoutMs);
+
+    public byte[] ReadIrHistory() => Request(IrHistoryGet, [], ReplyTimeoutMs);
+
+    public void ResetIr() => Request(IrReset, [], ReplyTimeoutMs);
+
+    public void Dispose()
+    {
+        lock (_turn) line.Dispose();
+    }
 
     private Measurement Test(byte function)
     {
@@ -62,6 +89,11 @@ public sealed class PcLink(ISerialLine line) : IDisposable
     }
 
     private byte[] Request(byte command, byte[] payload, int timeoutMs)
+    {
+        lock (_turn) return Exchange(command, payload, timeoutMs);
+    }
+
+    private byte[] Exchange(byte command, byte[] payload, int timeoutMs)
     {
         var sequence = _sequence++;
         var frame = new byte[6 + payload.Length];

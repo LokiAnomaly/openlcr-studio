@@ -163,6 +163,7 @@ public partial class MainWindow : Window
         Details.Visibility = Nav.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
         if (Nav.SelectedIndex == 1 && !_busy && IsProject(Root)) _ = RefreshPortsAsync();
         if (Nav.SelectedIndex == 2) Device.RefreshPorts();
+        else _ = Device.StopToolAsync(); // do not leave a tool running out of sight
     }
 
     private void SetBusy(bool busy)
@@ -412,7 +413,11 @@ public partial class MainWindow : Window
             e.Cancel = true;
             ShowInfo(Severity.Caution, "Flashing in progress", "The window can be closed when the transfer ends.");
         }
-        else SaveSettings();
+        else
+        {
+            Device.Disconnect(); // stops a live tool on the tester
+            SaveSettings();
+        }
     }
 
     private const uint EsContinuous = 0x80000000;
