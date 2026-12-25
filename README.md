@@ -1,32 +1,114 @@
 # OpenLCR Studio
 
-An independent Windows app to **build** and **flash**
-[OpenLCR-P1](https://github.com/lefterisgar/openlcr-p1) firmware. It is an
-add-on: it adds no files to the upstream project (builds write to its
-`artifacts` folder) and is not the upstream author's flasher GUI.
+**Build and flash [OpenLCR-P1](https://github.com/lefterisgar/openlcr-p1) firmware for the FNIRSI LCR-P1 from a Windows 11 app.**
+
+[![Build](https://github.com/LokiAnomaly/openlcr-studio/actions/workflows/build.yml/badge.svg)](https://github.com/LokiAnomaly/openlcr-studio/actions/workflows/build.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
+OpenLCR Studio is an independent add-on. It is not part of the upstream project
+and is not the upstream author's flasher.
+
+![Build page after a successful firmware build](screenshots/build.png)
+
+## Features
+
+- **Build** the firmware with LLVM, optionally with a fixed build date.
+- **Flash** the tester over USB, with progress and a confirmation step.
+- **Check** an image without sending anything to the tester.
+- **Download** the upstream source from GitHub inside the app.
+- Fluent theme that follows your Windows light or dark mode and accent colour.
 
 ## Requirements
 
-- Windows 11
-- .NET 10 Desktop Runtime (SDK to build the app yourself)
-- Python 3.11+
-- LLVM for building firmware (16 is upstream's reference; 23 also builds v1.2.0)
-- WCH CH341SER driver for flashing
+| What | Needed for |
+| --- | --- |
+| Windows 11 | Running the app |
+| [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | Running the app (not needed for the standalone version) |
+| [Python 3.11+](https://www.python.org/downloads/windows/) | Building, checking and flashing |
+| [LLVM](https://github.com/llvm/llvm-project/releases) | Building firmware |
+| WCH CH341SER driver | Flashing |
 
-## Use
+Upstream's reference compiler is LLVM 16. LLVM 23 also builds v1.2.0, but
+produces a different binary from the published one.
 
-1. Run `publish\OpenLCR-Studio.exe` (or `build.cmd` first).
-2. On **Settings**, press **Download latest from GitHub**, or choose your own
-   checkout of openlcr-p1.
-3. **Build**, then **Flash**. Read upstream's `docs\recovery.md` first.
+## Get the app
 
-Downloads go to `%LOCALAPPDATA%\OpenLCR\source`, one new folder each time.
+Download a build from [Releases](https://github.com/LokiAnomaly/openlcr-studio/releases)
+if one is listed, or from the latest run under
+[Actions](https://github.com/LokiAnomaly/openlcr-studio/actions/workflows/build.yml)
+(sign in to GitHub to download). `OpenLCR-Studio-standalone` includes the .NET runtime.
 
-## Staying compatible
+To build it yourself, install the .NET 10 SDK and run:
 
-The app talks to upstream only through `tools\openlcr.py`. After an upstream
-update, run:
+```bat
+build.cmd
+publish\OpenLCR-Studio.exe
+```
 
-```powershell
+Use `build.cmd standalone` to bundle the .NET runtime.
+
+## Usage
+
+### 1. Choose the firmware source
+
+On **Settings**, press **Download latest from GitHub**, or browse to your own
+checkout of openlcr-p1. Downloads go to `%LOCALAPPDATA%\OpenLCR\source`, one new
+folder each time. The downloaded Python tools run on your PC.
+
+Leave the LLVM fields empty to find the compiler automatically.
+
+![Settings page after downloading v1.2.0](screenshots/settings.png)
+
+### 2. Build
+
+On **Build**, press **Build**. The result is `artifacts\openlcr.bin` in the
+project folder.
+
+### 3. Flash
+
+> [!WARNING]
+> Flashing erases calibration and settings. Read the
+> [recovery guide](https://github.com/lefterisgar/openlcr-p1/blob/main/docs/recovery.md)
+> first, and do not unplug the tester during a transfer.
+
+Power the tester off and unplug USB. Hold **ZENER/MODE**, press **TEST**, then
+connect USB. Select its COM port and press **Flash…**.
+
+![Flash page with the tester's COM port selected](screenshots/flash%201.png)
+
+Confirm that the right device is connected:
+
+<img src="screenshots/flash%202.png" alt="Confirmation dialog before flashing" width="482">
+
+Wait for the transfer to finish:
+
+![Transfer in progress](screenshots/flash%203.png)
+
+When the bootloader accepts the firmware, wait for the restart, keep all sockets
+empty and follow the calibration prompt.
+
+![Bootloader accepted the firmware](screenshots/flash%204.png)
+
+## Staying compatible with upstream
+
+The app talks to upstream only through `tools\openlcr.py`. To check a newer
+version:
+
+```bat
 py check_compat.py C:\path\to\openlcr-p1
 ```
+
+The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.0.0`
+creates a release.
+
+## License
+
+Copyright © 2026 LokiAnomaly
+
+OpenLCR Studio is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3 or (at your option) any
+later version. It is distributed without any warranty. See [LICENSE](LICENSE).
+
+[OpenLCR-P1](https://github.com/lefterisgar/openlcr-p1) is a separate project by
+Lefteris Garyfalakis under the MIT license. This project is not affiliated with
+FNIRSI.
