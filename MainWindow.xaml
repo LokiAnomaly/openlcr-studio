@@ -1,0 +1,198 @@
+<Window x:Class="OpenLcrGui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OpenLCR Studio" Icon="app.ico" Width="960" Height="720" MinWidth="720" MinHeight="560"
+        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource UiFont}" FontSize="14"
+        Closing="OnClosing" PreviewKeyDown="OnPreviewKeyDown">
+  <Grid>
+    <Grid x:Name="Shell">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="200"/>
+        <ColumnDefinition/>
+      </Grid.ColumnDefinitions>
+
+      <!-- Navigation pane -->
+      <ListBox x:Name="Nav" Margin="4,8" BorderThickness="0" Background="Transparent"
+               SelectionChanged="OnNavigate" AutomationProperties.Name="Pages">
+        <ListBoxItem AutomationProperties.Name="Build" Style="{StaticResource NavItem}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE90F;" Margin="0,0,12,0"/><TextBlock Text="Build"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="Flash" Style="{StaticResource NavItem}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" Margin="0,0,12,0"/><TextBlock Text="Flash"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="Settings" Style="{StaticResource NavItem}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
+          </StackPanel>
+        </ListBoxItem>
+      </ListBox>
+
+      <DockPanel Grid.Column="1" Margin="24,16,24,16">
+        <!-- Command output, shared by all pages -->
+        <Expander x:Name="Details" DockPanel.Dock="Bottom" Header="Details" Margin="0,8,0,0">
+          <TextBox x:Name="Log" Height="160" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                   AutomationProperties.Name="Command output"/>
+        </Expander>
+
+        <!-- InfoBar -->
+        <Border x:Name="InfoBar" DockPanel.Dock="Bottom" CornerRadius="4" Padding="16,12" Margin="0,8,0,0"
+                BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnDismissInfo"
+                    AutomationProperties.Name="Dismiss" ToolTip="Dismiss">
+              <TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE711;"/>
+            </Button>
+            <TextBlock x:Name="InfoIcon" DockPanel.Dock="Left" Style="{StaticResource Icon}" VerticalAlignment="Top" Margin="0,2,12,0"/>
+            <StackPanel Margin="0,0,12,0">
+              <TextBlock x:Name="InfoTitle" Style="{StaticResource BodyStrong}"/>
+              <TextBlock x:Name="InfoMessage" Style="{StaticResource Body}"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <Grid MaxWidth="720">
+            <!-- Build page -->
+            <StackPanel x:Name="BuildPage">
+              <TextBlock Style="{StaticResource Title}" Text="Build firmware"/>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Build date (optional)"/>
+                  <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8"
+                             Text="Pin the date for a reproducible image, for example Dec 22 2026."/>
+                  <TextBox x:Name="BuildDate" AutomationProperties.Name="Build date"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <DockPanel>
+                  <Button x:Name="BuildButton" DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" MinWidth="120" VerticalAlignment="Center" Click="OnBuild"><AccessText Text="_Build"/></Button>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Style="{StaticResource BodyStrong}" Text="Output"/>
+                    <TextBlock Style="{StaticResource Caption}" Text="artifacts\openlcr.bin in the project folder"/>
+                    <Button HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnOpenOutput">
+                      <AccessText Text="_Open folder"/>
+                    </Button>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <ProgressBar x:Name="BuildProgress" IsIndeterminate="True" Height="4" Visibility="Collapsed"
+                           AutomationProperties.Name="Building"/>
+            </StackPanel>
+
+            <!-- Flash page -->
+            <StackPanel x:Name="FlashPage" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Title}" Text="Flash device"/>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Firmware image"/>
+                  <TextBox x:Name="ImagePath" Margin="0,8" TextChanged="OnSelectionChanged" AutomationProperties.Name="Firmware image path"/>
+                  <WrapPanel>
+                    <Button Margin="0,0,8,0" Click="OnBrowseImage"><AccessText Text="B_rowse…"/></Button>
+                    <Button Margin="0,0,8,0" Click="OnUseBuilt"><AccessText Text="Use built _image"/></Button>
+                    <Button Margin="0,0,8,0" Click="OnUseStock"><AccessText Text="Use _stock firmware"/></Button>
+                    <Button x:Name="CheckButton" Click="OnCheckImage"><AccessText Text="_Check image"/></Button>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Put the tester into upgrade mode"/>
+                  <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8"
+                             Text="Power it off and unplug USB. Hold ZENER/MODE, press TEST, then connect USB."/>
+                  <DockPanel>
+                    <Button x:Name="RefreshButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnRefreshPorts"
+                            AutomationProperties.Name="Refresh ports" ToolTip="Refresh ports (F5)">
+                      <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/>
+                    </Button>
+                    <ComboBox x:Name="PortList" SelectionChanged="OnSelectionChanged" AutomationProperties.Name="Serial port"/>
+                  </DockPanel>
+                  <TextBlock x:Name="PortHint" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <Button x:Name="FlashButton" DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" MinWidth="120" VerticalAlignment="Center" Click="OnAskFlash"><AccessText Text="_Flash…"/></Button>
+                    <StackPanel Margin="0,0,16,0">
+                      <TextBlock Style="{StaticResource BodyStrong}" Text="Write to the tester"/>
+                      <TextBlock x:Name="FlashStatus" Style="{StaticResource Caption}" Text="Erases calibration and settings."
+                                 AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <ProgressBar x:Name="FlashProgress" Height="4" Margin="0,12,0,0" Visibility="Collapsed"
+                               AutomationProperties.Name="Flash progress"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- Settings page -->
+            <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Title}" Text="Settings"/>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Project folder"/>
+                  <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnBrowseRoot"><AccessText Text="B_rowse…"/></Button>
+                    <TextBox x:Name="RootPath" AutomationProperties.Name="Project folder" LostFocus="OnRootEdited"/>
+                  </DockPanel>
+                  <TextBlock x:Name="SourceStatus" Style="{StaticResource Caption}" Margin="0,4,0,8"
+                             AutomationProperties.LiveSetting="Polite"/>
+                  <Button x:Name="DownloadButton" HorizontalAlignment="Left" Click="OnDownload">
+                    <AccessText Text="_Download latest from GitHub"/>
+                  </Button>
+                  <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
+                             Text="Gets lefterisgar/openlcr-p1 into a new folder. Its Python tools run on your PC."/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Python 3.11 or newer"/>
+                  <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8" Text="A command on PATH (py or python) or the full path to python.exe."/>
+                  <TextBox x:Name="PythonPath" AutomationProperties.Name="Python" LostFocus="OnSettingsChanged"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="LLVM (optional)"/>
+                  <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8" Text="Leave empty to find clang and ld.lld automatically."/>
+                  <TextBlock Style="{StaticResource Caption}" Text="clang.exe"/>
+                  <TextBox x:Name="ClangPath" Margin="0,4,0,8" AutomationProperties.Name="Path to clang.exe" LostFocus="OnSettingsChanged"/>
+                  <TextBlock Style="{StaticResource Caption}" Text="ld.lld.exe"/>
+                  <TextBox x:Name="LldPath" Margin="0,4,0,0" AutomationProperties.Name="Path to ld.lld.exe" LostFocus="OnSettingsChanged"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+
+    <!-- ContentDialog: confirmation before writing to the device -->
+    <Grid x:Name="Dialog" Visibility="Collapsed" Background="{DynamicResource SmokeFillColorDefaultBrush}">
+      <Border MaxWidth="480" Margin="24" VerticalAlignment="Center" CornerRadius="8" Padding="24"
+              Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+              BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1">
+        <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.3"/></Border.Effect>
+        <StackPanel>
+          <TextBlock FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}" Text="Flash this tester?"/>
+          <TextBlock x:Name="DialogText" Style="{StaticResource Body}" Margin="0,12"/>
+          <CheckBox x:Name="Confirm" Checked="OnConfirmChanged" Unchecked="OnConfirmChanged">
+            <TextBlock TextWrapping="Wrap" Text="This is my LCR-P1 in upgrade mode, and I am prepared to recover it."/>
+          </CheckBox>
+          <UniformGrid Columns="2" Margin="0,24,0,0">
+            <Button x:Name="ConfirmButton" Content="Flash" Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                    Style="{DynamicResource AccentButtonStyle}" IsEnabled="False" Click="OnFlash"/>
+            <Button x:Name="CancelButton" Content="Cancel" Margin="4,0,0,0" HorizontalAlignment="Stretch"
+                    IsDefault="True" IsCancel="True" Click="OnCancelDialog"/>
+          </UniformGrid>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

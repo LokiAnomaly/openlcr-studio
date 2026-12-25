@@ -1,0 +1,7 @@
+@echo off
+rem Needs the .NET 10 SDK.  Use "build.cmd standalone" to bundle the .NET runtime.
+if /i "%~1"=="standalone" (
+  dotnet publish "%~dp0OpenLcrStudio.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "%~dp0publish"
+) else (
+  dotnet publish "%~dp0OpenLcrStudio.csproj" -c Release -o "%~dp0publish"
+)
