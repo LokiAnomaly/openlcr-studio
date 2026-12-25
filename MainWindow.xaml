@@ -35,6 +35,11 @@
             <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
           </StackPanel>
         </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="About" Style="{StaticResource NavItem}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Margin="0,0,12,0"/><TextBlock Text="About"/>
+          </StackPanel>
+        </ListBoxItem>
       </ListBox>
 
       <DockPanel Grid.Column="1" Margin="24,16,24,16">
@@ -173,6 +178,37 @@
                   <TextBox x:Name="ClangPath" Margin="0,4,0,8" AutomationProperties.Name="Path to clang.exe" LostFocus="OnSettingsChanged"/>
                   <TextBlock Style="{StaticResource Caption}" Text="ld.lld.exe"/>
                   <TextBox x:Name="LldPath" Margin="0,4,0,0" AutomationProperties.Name="Path to ld.lld.exe" LostFocus="OnSettingsChanged"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- About page -->
+            <StackPanel x:Name="AboutPage" Visibility="Collapsed">
+              <TextBlock Style="{StaticResource Title}" Text="About"/>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock x:Name="AppVersion" Style="{StaticResource BodyStrong}"/>
+                  <TextBlock Style="{StaticResource Caption}" Text="Build, flash and measure app for OpenLCR-P1 firmware on the FNIRSI LCR-P1"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Made by Loki &#x394;&#x2207;&#x394; (LokiAnomaly)"/>
+                  <TextBlock Style="{StaticResource Caption}" Text="Copyright © 2026 LokiAnomaly. Open source (GPL-3.0-or-later), without any warranty. Not affiliated with FNIRSI."/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Firmware"/>
+                  <TextBlock Style="{StaticResource Caption}" Text="OpenLCR-P1 is a separate project by Lefteris Garyfalakis under the MIT license."/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource BodyStrong}" Text="Project"/>
+                  <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,8" Text="Source code, releases and issue tracker"/>
+                  <Button HorizontalAlignment="Left" Style="{DynamicResource AccentButtonStyle}" Click="OnOpenProject"
+                          AutomationProperties.Name="Open the project on GitHub" Content="github.com/LokiAnomaly/openlcr-studio"/>
                 </StackPanel>
               </Border>
             </StackPanel>

@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AppVersion.Text = $"OpenLCR Studio {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         Device.Notify += ShowInfo;
         Device.ClearNotice += () => InfoBar.Visibility = Visibility.Collapsed;
         LoadSettings();
@@ -151,16 +152,20 @@ public partial class MainWindow : Window
         await CheckProjectAsync();
     }
 
+    private void OnOpenProject(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "https://github.com/LokiAnomaly/openlcr-studio") { UseShellExecute = true });
+
     // ---- navigation and state ----
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
-        UIElement[] pages = [BuildPage, FlashPage, Device, SettingsPage];
+        UIElement[] pages = [BuildPage, FlashPage, Device, SettingsPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         InfoBar.Visibility = Visibility.Collapsed;
-        // The Details box shows the output of the project tools, which the Device page does not use.
-        Details.Visibility = Nav.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+        // The Details box shows the output of the project tools, which the Device and About pages do not use.
+        Details.Visibility = Nav.SelectedIndex is 2 or 4 ? Visibility.Collapsed : Visibility.Visible;
         if (Nav.SelectedIndex == 1 && !_busy && IsProject(Root)) _ = RefreshPortsAsync();
         if (Nav.SelectedIndex == 2) Device.RefreshPorts();
         else _ = Device.StopToolAsync(); // do not leave a tool running out of sight
