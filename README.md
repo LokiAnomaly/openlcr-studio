@@ -153,7 +153,7 @@ the tooling of a newer version:
 py check_compat.py C:\path\to\openlcr-p1
 ```
 
-The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.3.0`
+The GitHub workflow runs the same check weekly. Pushing a tag such as `v1.0.0`
 creates a release.
 
 ## License

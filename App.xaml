@@ -71,6 +71,50 @@
           </Setter.Value>
         </Setter>
       </Style>
+      <!-- SelectorBar: plain text tabs with an accent indicator under the selected one -->
+      <Style x:Key="SelectorBarItem" TargetType="TabItem">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="TabItem">
+              <Border x:Name="Fill" CornerRadius="4" Background="Transparent" Padding="12,8,12,4">
+                <StackPanel>
+                  <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+                  <Rectangle x:Name="Pill" Width="16" Height="3" RadiusX="1.5" RadiusY="1.5" Margin="0,5,0,0"
+                             Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden"/>
+                </StackPanel>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Fill" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                  <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                  <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <!-- TabControl without the frame around its pages -->
+      <Style x:Key="SelectorBar" TargetType="TabControl">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource SelectorBarItem}"/>
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="TabControl">
+              <StackPanel KeyboardNavigation.TabNavigation="Local">
+                <TabPanel IsItemsHost="True" Margin="0,0,0,4" KeyboardNavigation.TabIndex="1"/>
+                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                  KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2"/>
+              </StackPanel>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
     </ResourceDictionary>
   </Application.Resources>
 </Application>

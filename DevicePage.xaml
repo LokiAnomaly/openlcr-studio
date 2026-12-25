@@ -43,9 +43,9 @@
       </StackPanel>
     </Border>
 
-    <TabControl x:Name="Tabs" Focusable="False" SelectionChanged="OnTabChanged">
+    <TabControl x:Name="Tabs" Style="{StaticResource SelectorBar}" Focusable="False" SelectionChanged="OnTabChanged">
       <TabItem Header="Measure">
-        <StackPanel Margin="0,8,0,0">
+        <StackPanel>
         <Border Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Style="{StaticResource BodyStrong}" Text="Measure"/>
@@ -173,7 +173,7 @@
         </Grid>
       </TabItem>
       <TabItem Header="Tester">
-        <StackPanel Margin="0,8,0,0">
+        <StackPanel>
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Style="{StaticResource BodyStrong}" Text="Settings on the tester"/>
