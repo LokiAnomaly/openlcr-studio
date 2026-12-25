@@ -8,6 +8,14 @@
 OpenLCR Studio is an independent add-on. It is not part of the upstream project
 and is not the upstream author's flasher.
 
+> [!NOTE]
+> **The firmware lives in the official repository:**
+> [lefterisgar/openlcr-p1](https://github.com/lefterisgar/openlcr-p1). Get
+> official firmware from its
+> [releases](https://github.com/lefterisgar/openlcr-p1/releases). The releases
+> of this repository contain only the Windows app. Images you build yourself
+> may differ from the official ones.
+
 ![Build page after a successful firmware build](screenshots/build.png)
 
 ## Features
