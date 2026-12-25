@@ -24,6 +24,7 @@ and is not the upstream author's flasher.
 - **Flash** the tester over USB, with progress and a confirmation step.
 - **Measure** components and Zener diodes from the PC, and export the results as CSV.
 - **Live tools** for continuity, resistance, potentiometers, DHT sensors and IR remotes.
+- **Tester settings**, battery estimate and calibration values.
 - **Check** an image without sending anything to the tester.
 - **Download** the upstream source from GitHub inside the app.
 - Fluent theme that follows your Windows light or dark mode and accent colour.
@@ -126,6 +127,16 @@ The **Live tools** tab keeps measuring until you press **Stop**:
 **Hold** freezes a reading. Leaving the tool, disconnecting or closing the app
 stops it on the tester. Only test unpowered parts and circuits.
 
+The **Tester** tab shows the tester's own settings: buzzer, idle power-off time
+and continuity threshold. Nothing is written until you press **Apply**. The
+tester saves settings and calibration together in one flash page, so keep it
+connected and powered while it saves. An uncalibrated tester cannot save: new
+settings then last only until it is switched off.
+
+The same tab shows the battery estimate, the Transistor / IR switch position and
+the calibration values. These are read only. Calibrate from the tester's own
+menu, with all sockets empty.
+
 This page does not need Python, LLVM or the firmware source. It implements
 [PC-link v1](https://github.com/lefterisgar/openlcr-p1/blob/main/docs/protocols/usb-companion.md)
 from the upstream project. It is not
@@ -142,7 +153,7 @@ the tooling of a newer version:
 py check_compat.py C:\path\to\openlcr-p1
 ```
 
-The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.2.0`
+The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.3.0`
 creates a release.
 
 ## License

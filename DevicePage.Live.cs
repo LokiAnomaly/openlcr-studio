@@ -8,6 +8,7 @@ namespace OpenLcrGui;
 /// <summary>Live tools: the tester keeps measuring and the app polls it.</summary>
 public partial class DevicePage
 {
+    private const int LiveTab = 1;
     private DeviceFunction? _tool; // running on the tester
     private bool _held;
     private bool _beeping;
@@ -23,7 +24,8 @@ public partial class DevicePage
         ToolList.IsEnabled = !_busy;
         StartButton.IsEnabled = ready;
         StopButton.IsEnabled = running;
-        HoldButton.IsEnabled = running && _tool != DeviceFunction.Ir;
+        HoldButton.IsEnabled = running;
+        HoldButton.Visibility = SelectedTool == DeviceFunction.Ir ? Visibility.Collapsed : Visibility.Visible;
         HoldText.Text = _held ? "Resu_me" : "_Hold";
         ClearIrButton.Visibility = SelectedTool == DeviceFunction.Ir ? Visibility.Visible : Visibility.Collapsed;
         ClearIrButton.IsEnabled = running;
@@ -50,7 +52,9 @@ public partial class DevicePage
     private async void OnTabChanged(object sender, SelectionChangedEventArgs e)
     {
         // Lists inside the tabs raise this event too.
-        if (e.OriginalSource == Tabs && Tabs.SelectedIndex == 0) await StopToolAsync();
+        if (e.OriginalSource != Tabs) return;
+        if (Tabs.SelectedIndex != LiveTab) await StopToolAsync();
+        if (Tabs.SelectedIndex == TesterTab) await LoadTesterAsync();
     }
 
     private async void OnStartTool(object sender, RoutedEventArgs e)

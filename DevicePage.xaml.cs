@@ -29,6 +29,8 @@ public partial class DevicePage : UserControl
     {
         InitializeComponent();
         History.ItemsSource = _history;
+        AutoOffList.ItemsSource = DeviceSettings.AutoOffNames;
+        ContinuityList.ItemsSource = DeviceSettings.ContinuityNames;
         Update();
     }
 
@@ -68,6 +70,7 @@ public partial class DevicePage : UserControl
         _tool = null;
         _held = false;
         LiveCard.Visibility = Visibility.Collapsed; // never leave an old reading looking live
+        ForgetTester();
         _link?.Dispose();
         _link = null;
         _info = null;
@@ -87,6 +90,7 @@ public partial class DevicePage : UserControl
         Progress.Visibility = _busy && connected ? Visibility.Visible : Visibility.Collapsed;
         HistoryCard.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateToolControls();
+        UpdateTesterControls();
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => Update();
@@ -132,6 +136,7 @@ public partial class DevicePage : UserControl
         _link = link;
         _busy = false;
         Update();
+        if (Tabs.SelectedIndex == TesterTab) await LoadTesterAsync();
     }
 
     private async void OnTestComponent(object sender, RoutedEventArgs e) =>

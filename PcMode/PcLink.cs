@@ -21,6 +21,10 @@ public sealed record DeviceInfo(string Firmware, uint Capabilities)
 {
     public bool CanTestComponents => (Capabilities & 0x001) != 0;
     public bool CanTestZener => (Capabilities & 0x002) != 0;
+    public bool HasDiagnostics => (Capabilities & 0x080) != 0;
+    public bool CanReadSettings => (Capabilities & 0x100) != 0;
+    public bool CanWriteSettings => (Capabilities & 0x200) != 0;
+    public bool CanReadCalibration => (Capabilities & 0x400) != 0;
 
     /// <summary>Capability bit n stands for function n + 1.</summary>
     public bool Supports(DeviceFunction function) => (Capabilities & (1u << ((int)function - 1))) != 0;
@@ -32,9 +36,11 @@ public sealed record DeviceInfo(string Firmware, uint Capabilities)
 /// </summary>
 public sealed class PcLink(ISerialLine line) : IDisposable
 {
-    private const byte Hello = 0x01, SessionEnd = 0x03, FunctionStart = 0x10, FunctionStop = 0x11, ResultGet = 0x12,
+    private const byte Hello = 0x01, SessionEnd = 0x03, DiagGet = 0x04, CalGet = 0x05, SettingsGet = 0x06, SettingsSet = 0x07,
+        FunctionStart = 0x10, FunctionStop = 0x11, ResultGet = 0x12,
         ManualGet = 0x20, ManualHold = 0x21, IrGet = 0x28, IrHistoryGet = 0x29, IrReset = 0x2A;
     private const int ReplyTimeoutMs = 1500;
+    private const int SaveTimeoutMs = 5000; // the tester erases and rewrites a flash page
     // Component and Zener tests only answer once the measurement is finished.
     private const int TestTimeoutMs = 30_000;
 
@@ -76,6 +82,23 @@ public sealed class PcLink(ISerialLine line) : IDisposable
     public byte[] ReadIrHistory() => Request(IrHistoryGet, [], ReplyTimeoutMs);
 
     public void ResetIr() => Request(IrReset, [], ReplyTimeoutMs);
+
+    public byte[] ReadDiagnostics() => Request(DiagGet, [], ReplyTimeoutMs);
+
+    public byte[] ReadCalibration() => Request(CalGet, [], ReplyTimeoutMs);
+
+    public DeviceSettings ReadSettings() => DeviceSettings.Parse(Request(SettingsGet, [], ReplyTimeoutMs).AsSpan(1));
+
+    /// <summary>
+    /// Applies settings. Stored is false when the tester could not write them to flash,
+    /// which is always the case before it has been calibrated.
+    /// </summary>
+    public (bool Stored, DeviceSettings Settings) WriteSettings(DeviceSettings settings)
+    {
+        var reply = Request(SettingsSet, settings.ToBytes(), SaveTimeoutMs);
+        if (reply.Length < 10) throw new PcLinkException("The settings reply is too short.");
+        return (reply[1] == 1, DeviceSettings.Parse(reply.AsSpan(2)));
+    }
 
     public void Dispose()
     {

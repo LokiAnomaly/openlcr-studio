@@ -172,6 +172,56 @@
           </StackPanel>
         </Grid>
       </TabItem>
+      <TabItem Header="Tester">
+        <StackPanel Margin="0,8,0,0">
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Style="{StaticResource BodyStrong}" Text="Settings on the tester"/>
+              <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="200"/>
+                  <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center" Text="Buzzer"/>
+                <CheckBox x:Name="BuzzerBox" Grid.Column="1" Content="Enabled" Click="OnSettingEdited" AutomationProperties.Name="Buzzer"/>
+                <TextBlock Grid.Row="1" Style="{StaticResource Body}" VerticalAlignment="Center" Text="Power off when idle after"/>
+                <ComboBox x:Name="AutoOffList" Grid.Row="1" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,4"
+                          SelectionChanged="OnSettingEdited" AutomationProperties.Name="Power off when idle after"/>
+                <TextBlock Grid.Row="2" Style="{StaticResource Body}" VerticalAlignment="Center" Text="Continuity threshold"/>
+                <ComboBox x:Name="ContinuityList" Grid.Row="2" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,4"
+                          SelectionChanged="OnSettingEdited" AutomationProperties.Name="Continuity threshold"/>
+              </Grid>
+              <DockPanel Margin="0,12,0,0">
+                <Button x:Name="ApplyButton" DockPanel.Dock="Right" MinWidth="120" VerticalAlignment="Center" Margin="8,0,0,0"
+                        Style="{DynamicResource AccentButtonStyle}" Click="OnApplySettings">
+                  <AccessText Text="_Apply"/>
+                </Button>
+                <TextBlock x:Name="SettingsStatus" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,8">
+                <Button x:Name="ReloadButton" DockPanel.Dock="Right" Click="OnReloadTester"><AccessText Text="_Reload"/></Button>
+                <TextBlock Style="{StaticResource BodyStrong}" VerticalAlignment="Center" Text="Diagnostics"/>
+              </DockPanel>
+              <ItemsControl x:Name="DiagnosticRows" IsTabStop="False" ItemTemplate="{StaticResource ReadingRow}"/>
+              <TextBlock Style="{StaticResource BodyStrong}" Margin="0,12,0,4" Text="Calibration"/>
+              <ItemsControl x:Name="CalibrationRows" IsTabStop="False" ItemTemplate="{StaticResource ReadingRow}"/>
+              <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
+                         Text="Read only. To calibrate, use the tester's own menu with all sockets empty."/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </TabItem>
     </TabControl>
   </StackPanel>
 </UserControl>
