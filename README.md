@@ -1,6 +1,6 @@
 # OpenLCR Studio
 
-**Build and flash [OpenLCR-P1](https://github.com/lefterisgar/openlcr-p1) firmware for the FNIRSI LCR-P1 from a Windows 11 app.**
+**Build and flash [OpenLCR-P1](https://github.com/lefterisgar/openlcr-p1) firmware for the FNIRSI LCR-P1, and measure with it, from a Windows 11 app.**
 
 [![Build](https://github.com/LokiAnomaly/openlcr-studio/actions/workflows/build.yml/badge.svg)](https://github.com/LokiAnomaly/openlcr-studio/actions/workflows/build.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
@@ -22,6 +22,7 @@ and is not the upstream author's flasher.
 
 - **Build** the firmware with LLVM, optionally with a fixed build date.
 - **Flash** the tester over USB, with progress and a confirmation step.
+- **Measure** components and Zener diodes from the PC, and export the results as CSV.
 - **Check** an image without sending anything to the tester.
 - **Download** the upstream source from GitHub inside the app.
 - Fluent theme that follows your Windows light or dark mode and accent colour.
@@ -34,7 +35,8 @@ and is not the upstream author's flasher.
 | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | Running the app (not needed for the standalone version) |
 | [Python 3.11+](https://www.python.org/downloads/windows/) | Building, checking and flashing |
 | [LLVM](https://github.com/llvm/llvm-project/releases) | Building firmware |
-| WCH CH341SER driver | Flashing |
+| WCH CH341SER driver | Flashing and measuring |
+| OpenLCR firmware with PC Mode on the tester | Measuring |
 
 Upstream's reference compiler is LLVM 16. LLVM 23 also builds v1.2.0, but
 produces a different binary from the published one.
@@ -97,16 +99,36 @@ empty and follow the calibration prompt.
 
 ![Bootloader accepted the firmware](screenshots/flash%204.png)
 
+### 4. Measure from the PC
+
+On the tester choose **Tools → PC Mode**, then connect USB. On **Device**, select
+its COM port and press **Connect**.
+
+- **Test component** identifies the part and shows its values and socket pins.
+- **Test Zener** measures a Zener voltage.
+- **Export CSV** saves this session's results. Closing the app discards them.
+- **Disconnect** closes the port and leaves the tester in PC Mode.
+  **End PC Mode** returns it to normal use.
+
+Discharge capacitors before inserting them.
+
+This page does not need Python, LLVM or the firmware source. It implements
+[PC-link v1](https://github.com/lefterisgar/openlcr-p1/blob/main/docs/protocols/usb-companion.md)
+from the upstream project. It is not
+[OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion), the
+upstream reference app.
+
 ## Staying compatible with upstream
 
-The app talks to upstream only through `tools\openlcr.py`. To check a newer
-version:
+Building and flashing use upstream only through `tools\openlcr.py`. The Device
+page relies on PC-link v1, whose layout upstream documents as frozen. To check
+the tooling of a newer version:
 
 ```bat
 py check_compat.py C:\path\to\openlcr-p1
 ```
 
-The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.0.0`
+The GitHub workflow runs the same check weekly. Pushing a tag such as `v2.1.0`
 creates a release.
 
 ## License

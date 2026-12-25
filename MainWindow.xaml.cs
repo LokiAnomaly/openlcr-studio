@@ -9,10 +9,10 @@ using Microsoft.Win32;
 
 namespace OpenLcrGui;
 
+public enum Severity { Success, Caution, Critical }
+
 public partial class MainWindow : Window
 {
-    private enum Severity { Success, Caution, Critical }
-
     private sealed record Settings(string Root, string Python, string Clang, string Lld);
 
     private static readonly string SettingsFile = Path.Combine(
@@ -27,9 +27,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Device.Notify += ShowInfo;
+        Device.ClearNotice += () => InfoBar.Visibility = Visibility.Collapsed;
         LoadSettings();
         UseBuiltImage();
-        Nav.SelectedIndex = IsProject(Root) ? 0 : 2;
+        Nav.SelectedIndex = IsProject(Root) ? 0 : 3;
         UpdateButtons();
         Loaded += async (_, _) => await CheckProjectAsync();
     }
@@ -153,11 +155,14 @@ public partial class MainWindow : Window
 
     private void OnNavigate(object sender, SelectionChangedEventArgs e)
     {
-        UIElement[] pages = [BuildPage, FlashPage, SettingsPage];
+        UIElement[] pages = [BuildPage, FlashPage, Device, SettingsPage];
         for (var i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         InfoBar.Visibility = Visibility.Collapsed;
+        // The Details box shows the output of the project tools, which the Device page does not use.
+        Details.Visibility = Nav.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
         if (Nav.SelectedIndex == 1 && !_busy && IsProject(Root)) _ = RefreshPortsAsync();
+        if (Nav.SelectedIndex == 2) Device.RefreshPorts();
     }
 
     private void SetBusy(bool busy)
@@ -171,6 +176,7 @@ public partial class MainWindow : Window
         if (FlashButton == null) return; // events raised while XAML is still loading
         BuildButton.IsEnabled = CheckButton.IsEnabled = RefreshButton.IsEnabled = !_busy;
         ImagePath.IsEnabled = PortList.IsEnabled = SettingsPage.IsEnabled = !_busy;
+        Device.IsEnabled = !_flashing;
         FlashButton.IsEnabled = !_busy && PortList.SelectedItem != null && File.Exists(ImagePath.Text);
     }
 
@@ -304,6 +310,12 @@ public partial class MainWindow : Window
     private void OnAskFlash(object sender, RoutedEventArgs e)
     {
         if (PortList.SelectedItem is not SerialPortChoice port) return;
+        if (Device.IsBusy)
+        {
+            ShowInfo(Severity.Caution, "A measurement is running", "Wait for it to finish on the Device page.");
+            return;
+        }
+        Device.Disconnect(); // the Device and Flash pages cannot share the port
         DialogText.Text = $"{Path.GetFileName(ImagePath.Text)} will be written to {port.Name}. "
             + "Calibration and settings are erased. Do not unplug the tester during the transfer.";
         Confirm.IsChecked = false;
@@ -381,7 +393,12 @@ public partial class MainWindow : Window
 
     private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F5 && !_busy && Nav.SelectedIndex == 1 && Dialog.Visibility != Visibility.Visible)
+        if (e.Key == Key.F5 && Nav.SelectedIndex == 2)
+        {
+            e.Handled = true;
+            Device.RefreshPorts();
+        }
+        else if (e.Key == Key.F5 && !_busy && Nav.SelectedIndex == 1 && Dialog.Visibility != Visibility.Visible)
         {
             e.Handled = true;
             await RefreshPortsAsync();

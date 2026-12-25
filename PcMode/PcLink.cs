@@ -1,0 +1,146 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.IO;
+
+namespace OpenLcrGui.PcMode;
+
+public interface ISerialLine : IDisposable
+{
+    void Purge();
+    void Write(byte[] data);
+    int Read(byte[] buffer, int timeoutMs);
+}
+
+/// <summary>A reply that does not follow PC-link v1, or an error status from the tester.</summary>
+public sealed class PcLinkException(string message) : IOException(message);
+
+public sealed record DeviceInfo(string Firmware, uint Capabilities)
+{
+    public bool CanTestComponents => (Capabilities & 0x001) != 0;
+    public bool CanTestZener => (Capabilities & 0x002) != 0;
+}
+
+/// <summary>
+/// Host side of PC-link v1 (docs/protocols/usb-companion.md in openlcr-p1).
+/// Calls block and must not overlap: the protocol allows one request at a time.
+/// </summary>
+public sealed class PcLink(ISerialLine line) : IDisposable
+{
+    private const byte Hello = 0x01, SessionEnd = 0x03, FunctionStart = 0x10, ResultGet = 0x12;
+    private const int ReplyTimeoutMs = 1500;
+    // Component and Zener tests only answer once the measurement is finished.
+    private const int TestTimeoutMs = 30_000;
+
+    private readonly List<byte> _received = [];
+    private byte _sequence;
+
+    /// <summary>Checks that an OpenLCR tester in PC Mode is on the other end.</summary>
+    public DeviceInfo Connect()
+    {
+        byte[] reply;
+        try { reply = Request(Hello, [1], ReplyTimeoutMs); }
+        catch (TimeoutException) { reply = Request(Hello, [1], ReplyTimeoutMs); }
+        if (reply.Length < 18 || !reply.AsSpan(1, 4).SequenceEqual("OLCR"u8) || reply[5] != 1)
+            throw new PcLinkException("The device on this port is not an OpenLCR tester with PC-link v1.");
+        return new DeviceInfo($"{reply[6]}.{reply[7]}.{reply[8]}",
+            BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(10)));
+    }
+
+    public Measurement TestComponent() => Test(1);
+
+    public Measurement TestZener() => Test(2);
+
+    /// <summary>Tells the tester to leave PC Mode.</summary>
+    public void EndSession() => Request(SessionEnd, [], ReplyTimeoutMs);
+
+    public void Dispose() => line.Dispose();
+
+    private Measurement Test(byte function)
+    {
+        Request(FunctionStart, [function], TestTimeoutMs);
+        return Measurement.Parse(Request(ResultGet, [], ReplyTimeoutMs));
+    }
+
+    private byte[] Request(byte command, byte[] payload, int timeoutMs)
+    {
+        var sequence = _sequence++;
+        var frame = new byte[6 + payload.Length];
+        frame[0] = 0xA5;
+        frame[1] = 0x5A;
+        frame[2] = (byte)payload.Length;
+        frame[3] = sequence;
+        frame[4] = command;
+        payload.CopyTo(frame, 5);
+        frame[^1] = Crc8(frame.AsSpan(2, frame.Length - 3));
+
+        _received.Clear();
+        line.Purge();
+        line.Write(frame);
+
+        var clock = Stopwatch.StartNew();
+        var chunk = new byte[128];
+        while (true)
+        {
+            while (NextFrame() is var (seq, cmd, reply))
+            {
+                if (seq != sequence || cmd != (0x80 | command)) continue; // stale reply
+                if (reply.Length == 0) throw new PcLinkException("The tester sent an empty reply.");
+                if (reply[0] != 0) throw new PcLinkException($"The tester refused the request ({Status(reply[0])}).");
+                return reply;
+            }
+            var left = timeoutMs - (int)clock.ElapsedMilliseconds;
+            if (left <= 0) throw new TimeoutException("The tester did not reply.");
+            var count = line.Read(chunk, Math.Min(left, 100));
+            _received.AddRange(chunk.AsSpan(0, count));
+        }
+    }
+
+    /// <summary>Takes the next frame with a good CRC out of the receive buffer.</summary>
+    private (byte Sequence, byte Command, byte[] Payload)? NextFrame()
+    {
+        while (_received.Count >= 3)
+        {
+            var length = _received[2];
+            if (_received[0] != 0xA5 || _received[1] != 0x5A || length > 64)
+            {
+                _received.RemoveAt(0);
+                continue;
+            }
+            if (_received.Count < 6 + length) break;
+            var frame = _received.GetRange(0, 6 + length).ToArray();
+            if (Crc8(frame.AsSpan(2, 3 + length)) != frame[^1])
+            {
+                _received.RemoveAt(0);
+                continue;
+            }
+            _received.RemoveRange(0, frame.Length);
+            return (frame[3], frame[4], frame[5..^1]);
+        }
+        return null;
+    }
+
+    private static byte Crc8(ReadOnlySpan<byte> data)
+    {
+        byte crc = 0;
+        foreach (var value in data)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+                crc = (byte)((crc & 0x80) != 0 ? (crc << 1) ^ 0x07 : crc << 1);
+        }
+        return crc;
+    }
+
+    private static string Status(byte status) => status switch
+    {
+        0x01 => "bad payload",
+        0x02 => "unsupported command",
+        0x03 => "bad argument",
+        0x04 => "not allowed now",
+        0x05 => "busy",
+        0x06 => "no data",
+        0x07 => "protocol version not supported",
+        0x08 => "I/O error",
+        _ => $"status 0x{status:X2}",
+    };
+}
