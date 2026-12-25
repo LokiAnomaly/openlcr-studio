@@ -1,0 +1,79 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, to notice upstream changes that would break the app.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish (needs .NET Desktop Runtime)
+        run: dotnet publish OpenLcrStudio.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o out/framework
+
+      - name: Publish (standalone)
+        run: dotnet publish OpenLcrStudio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out/standalone
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenLCR-Studio
+          path: out/framework
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenLCR-Studio-standalone
+          path: out/standalone
+          if-no-files-found: error
+
+  # Separate job, so an upstream change never blocks building the app.
+  upstream-compatibility:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: lefterisgar/openlcr-p1
+          path: upstream
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -B check_compat.py upstream
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist/OpenLCR-Studio && zip -r ../../OpenLCR-Studio-${GITHUB_REF_NAME}.zip .)
+          (cd dist/OpenLCR-Studio-standalone && zip -r ../../OpenLCR-Studio-${GITHUB_REF_NAME}-standalone.zip .)
+          gh release create "$GITHUB_REF_NAME" OpenLCR-Studio-*.zip --repo "$GITHUB_REPOSITORY" --generate-notes
