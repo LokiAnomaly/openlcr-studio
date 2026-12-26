@@ -34,7 +34,7 @@ and is not the upstream author's flasher.
 | What | Needed for |
 | --- | --- |
 | Windows 11 | Running the app |
-| [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) | Running the app (not needed for the standalone version) |
+| [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) | Running the app (not needed for the standalone version) |
 | [Python 3.11+](https://www.python.org/downloads/windows/) | Building, checking and flashing |
 | [LLVM](https://github.com/llvm/llvm-project/releases) | Building firmware |
 | WCH CH341SER driver | Flashing and measuring |
@@ -50,7 +50,7 @@ if one is listed, or from the latest run under
 [Actions](https://github.com/LokiAnomaly/openlcr-studio/actions/workflows/build.yml)
 (sign in to GitHub to download). `OpenLCR-Studio-standalone` includes the .NET runtime.
 
-To build it yourself, install the .NET 10 SDK and run:
+To build it yourself, install the .NET 11 SDK and run:
 
 ```bat
 build.cmd

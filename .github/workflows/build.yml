@@ -21,7 +21,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Publish (needs .NET Desktop Runtime)
         run: dotnet publish OpenLcrStudio.csproj -c Release -r win-x64 --self-contained false -p:DebugType=none -o out/framework
