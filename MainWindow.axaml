@@ -2,9 +2,18 @@
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:OpenLcrGui"
-        Title="OpenLCR Studio" Icon="/app.ico" TransparencyLevelHint="Mica" Background="Transparent" TransparencyBackgroundFallback="{DynamicResource WindowFallback}" Width="960" Height="720" MinWidth="720" MinHeight="560"
+        Title="OpenLCR Studio" Icon="/app.ico" TransparencyLevelHint="Mica" TransparencyBackgroundFallback="{DynamicResource WindowFallback}" Width="960" Height="720" MinWidth="720" MinHeight="560"
         WindowStartupLocation="CenterScreen" FontSize="14"
  KeyDown="OnPreviewKeyDown">
+  <!-- Mica while focused, a solid colour otherwise. -->
+  <Window.Styles>
+    <Style Selector="Window">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Window.inactive">
+      <Setter Property="Background" Value="{DynamicResource WindowFallback}"/>
+    </Style>
+  </Window.Styles>
   <Grid>
     <Grid x:Name="Shell">
       <Grid.ColumnDefinitions>
