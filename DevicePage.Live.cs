@@ -11,6 +11,7 @@ public partial class DevicePage
     private const int LiveTab = 1;
     private DeviceFunction? _tool; // running on the tester
     private bool _held;
+    private int _threshold; // continuity threshold of the running tool, in ohms
     private bool _beeping;
     private CancellationTokenSource? _liveCancel;
 
@@ -37,8 +38,12 @@ public partial class DevicePage
                 + "A 4.7 to 10 kΩ pull-up on DATA is recommended.",
             DeviceFunction.Ir => "Point a remote control at the tester. "
                 + "If nothing appears, set the tester's switch to IR.",
+            DeviceFunction.OneWire => "Put a DS18B20 or similar sensor in the socket; the tester works out the pinout. "
+                + "A 4.7 kΩ pull-up on DATA is recommended.",
             _ => "Only test parts and circuits that are unpowered, with capacitors discharged.",
         };
+        if (_info?.Supports(SelectedTool) == false)
+            ToolHint.Text = "The firmware on this tester does not offer this tool.";
     }
 
     private async void OnToolSelected(object sender, SelectionChangedEventArgs e)
@@ -63,7 +68,13 @@ public partial class DevicePage
         ClearNotice?.Invoke();
         var tool = SelectedTool;
         _liveCancel?.Cancel();
-        if (!await CommandAsync(() => link.Start(tool))) return;
+        var threshold = 0;
+        if (!await CommandAsync(() =>
+        {
+            if (tool == DeviceFunction.Continuity) threshold = link.ReadSettings().ThresholdOhms;
+            link.Start(tool);
+        })) return;
+        _threshold = threshold;
         _tool = tool;
         _held = false;
         LiveCard.Visibility = Visibility.Collapsed;
@@ -113,14 +124,14 @@ public partial class DevicePage
     private async Task PollAsync(PcLink link, DeviceFunction tool, CancellationToken stop)
     {
         // IR frames are short events, so look for them often.
-        var pause = tool switch { DeviceFunction.Ir => 60, DeviceFunction.Dht => 500, DeviceFunction.Potentiometer => 300, _ => 100 };
+        var pause = tool switch { DeviceFunction.Ir => 60, DeviceFunction.Dht or DeviceFunction.OneWire => 500, DeviceFunction.Potentiometer => 300, _ => 100 };
         try
         {
             while (!stop.IsCancellationRequested)
             {
                 var reading = await Task.Run(() => tool == DeviceFunction.Ir
                     ? LiveReading.Ir(link.ReadIr(), link.ReadIrHistory())
-                    : LiveReading.Parse(tool, link.ReadManual()));
+                    : LiveReading.Parse(tool, link.ReadManual(tool), _threshold));
                 if (stop.IsCancellationRequested) return;
                 Show(reading);
                 await Task.Delay(pause, stop);

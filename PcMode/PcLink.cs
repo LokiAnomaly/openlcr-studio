@@ -11,28 +11,36 @@ public interface ISerialLine : IDisposable
     int Read(byte[] buffer, int timeoutMs);
 }
 
-/// <summary>Function IDs of PC-link v1.</summary>
-public enum DeviceFunction : byte { Component = 1, Zener, Continuity, LiveResistance, Potentiometer, Dht, Ir }
+/// <summary>Function IDs of PC-link. OneWire exists from v2 on.</summary>
+public enum DeviceFunction : byte { Component = 1, Zener, Continuity, LiveResistance, Potentiometer, Dht, Ir, OneWire }
 
-/// <summary>A reply that does not follow PC-link v1, or an error status from the tester.</summary>
-public sealed class PcLinkException(string message) : IOException(message);
+/// <summary>A reply that does not follow PC-link, or an error status from the tester.</summary>
+public sealed class PcLinkException(string message, byte status = 0) : IOException(message)
+{
+    /// <summary>The status code the tester sent, or 0 if the problem is something else.</summary>
+    public byte Status => status;
+}
 
-public sealed record DeviceInfo(string Firmware, uint Capabilities)
+/// <param name="Protocol">PC-link major version agreed with the tester: 1 or 2.</param>
+public sealed record DeviceInfo(string Firmware, uint Capabilities, int Protocol)
 {
     public bool CanTestComponents => (Capabilities & 0x001) != 0;
     public bool CanTestZener => (Capabilities & 0x002) != 0;
     public bool HasDiagnostics => (Capabilities & 0x080) != 0;
     public bool CanReadSettings => (Capabilities & 0x100) != 0;
     public bool CanWriteSettings => (Capabilities & 0x200) != 0;
-    public bool CanReadCalibration => (Capabilities & 0x400) != 0;
+    // v2 moved the calibration state into DIAG_GET; bit 10 means something else there.
+    public bool CanReadCalibration => Protocol == 1 ? (Capabilities & 0x400) != 0 : HasDiagnostics;
 
-    /// <summary>Capability bit n stands for function n + 1.</summary>
-    public bool Supports(DeviceFunction function) => (Capabilities & (1u << ((int)function - 1))) != 0;
+    /// <summary>Capability bit n stands for function n + 1, except for 1-Wire.</summary>
+    public bool Supports(DeviceFunction function) => function == DeviceFunction.OneWire
+        ? Protocol >= 2 && (Capabilities & 0x8000) != 0
+        : (Capabilities & (1u << ((int)function - 1))) != 0;
 }
 
 /// <summary>
-/// Host side of PC-link v1 (docs/protocols/usb-companion.md in openlcr-p1).
-/// Calls block. The protocol allows one request at a time, so they take turns.
+/// Host side of PC-link v2 and v1 (docs/protocols/usb-companion.md in openlcr-p1).
+/// v1 is what the v1.2.0 firmware release speaks. Calls block. The protocol allows one request at a time, so they take turns.
 /// </summary>
 public sealed class PcLink(ISerialLine line) : IDisposable
 {
@@ -42,22 +50,33 @@ public sealed class PcLink(ISerialLine line) : IDisposable
     private const int ReplyTimeoutMs = 1500;
     private const int SaveTimeoutMs = 5000; // the tester erases and rewrites a flash page
     // Component and Zener tests only answer once the measurement is finished.
-    private const int TestTimeoutMs = 30_000;
+    // There is no cancel, and slow parts can take much longer than usual.
+    private const int TestTimeoutMs = 90_000;
+    private const byte VersionUnsupported = 0x07;
 
     private readonly object _turn = new();
     private readonly List<byte> _received = [];
     private byte _sequence;
+    private int _protocol = 2;
 
     /// <summary>Checks that an OpenLCR tester in PC Mode is on the other end.</summary>
     public DeviceInfo Connect()
     {
+        // Each firmware generation accepts only its own version, so offer the newest first.
+        try { return Handshake(2); }
+        catch (PcLinkException e) when (e.Status == VersionUnsupported) { return Handshake(1); }
+    }
+
+    private DeviceInfo Handshake(byte version)
+    {
         byte[] reply;
-        try { reply = Request(Hello, [1], ReplyTimeoutMs); }
-        catch (TimeoutException) { reply = Request(Hello, [1], ReplyTimeoutMs); }
-        if (reply.Length < 18 || !reply.AsSpan(1, 4).SequenceEqual("OLCR"u8) || reply[5] != 1)
-            throw new PcLinkException("The device on this port is not an OpenLCR tester with PC-link v1.");
+        try { reply = Request(Hello, [version], ReplyTimeoutMs); }
+        catch (TimeoutException) { reply = Request(Hello, [version], ReplyTimeoutMs); }
+        if (reply.Length < 18 || !reply.AsSpan(1, 4).SequenceEqual("OLCR"u8) || reply[5] != version)
+            throw new PcLinkException("The device on this port is not an OpenLCR tester this app understands.");
+        _protocol = version;
         return new DeviceInfo($"{reply[6]}.{reply[7]}.{reply[8]}",
-            BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(10)));
+            BinaryPrimitives.ReadUInt32LittleEndian(reply.AsSpan(10)), version);
     }
 
     public Measurement TestComponent() => Test(1);
@@ -74,8 +93,18 @@ public sealed class PcLink(ISerialLine line) : IDisposable
 
     public void Hold(bool hold) => Request(ManualHold, [hold ? (byte)1 : (byte)0], ReplyTimeoutMs);
 
-    /// <summary>Reading of the running continuity, resistance, potentiometer or DHT tool.</summary>
-    public byte[] ReadManual() => Request(ManualGet, [], ReplyTimeoutMs);
+    /// <summary>
+    /// Reading of the running live tool other than IR, in the v2 layout: the status byte,
+    /// then the body. v1 also repeats the function after the status, which is removed here.
+    /// </summary>
+    public byte[] ReadManual(DeviceFunction function)
+    {
+        var reply = Request(ManualGet, [], ReplyTimeoutMs);
+        if (_protocol != 1) return reply;
+        if (reply.Length < 2 || reply[1] != (byte)function)
+            throw new PcLinkException("The tester is running a different tool.");
+        return [reply[0], .. reply[2..]];
+    }
 
     public byte[] ReadIr() => Request(IrGet, [], ReplyTimeoutMs);
 
@@ -83,9 +112,15 @@ public sealed class PcLink(ISerialLine line) : IDisposable
 
     public void ResetIr() => Request(IrReset, [], ReplyTimeoutMs);
 
-    public byte[] ReadDiagnostics() => Request(DiagGet, [], ReplyTimeoutMs);
+    public IReadOnlyList<Reading> ReadDiagnostics()
+    {
+        var reply = Request(DiagGet, [], ReplyTimeoutMs);
+        return _protocol == 1 ? Diagnostics.ParseV1(reply) : Diagnostics.Parse(reply);
+    }
 
-    public byte[] ReadCalibration() => Request(CalGet, [], ReplyTimeoutMs);
+    public IReadOnlyList<Reading> ReadCalibration() => _protocol == 1
+        ? Diagnostics.ParseCalibrationV1(Request(CalGet, [], ReplyTimeoutMs))
+        : Diagnostics.ParseCalibration(Request(DiagGet, [], ReplyTimeoutMs));
 
     public DeviceSettings ReadSettings() => DeviceSettings.Parse(Request(SettingsGet, [], ReplyTimeoutMs).AsSpan(1));
 
@@ -95,9 +130,10 @@ public sealed class PcLink(ISerialLine line) : IDisposable
     /// </summary>
     public (bool Stored, DeviceSettings Settings) WriteSettings(DeviceSettings settings)
     {
-        var reply = Request(SettingsSet, settings.ToBytes(), SaveTimeoutMs);
-        if (reply.Length < 10) throw new PcLinkException("The settings reply is too short.");
-        return (reply[1] == 1, DeviceSettings.Parse(reply.AsSpan(2)));
+        var reply = Request(SettingsSet, settings.ToBytes(_protocol), SaveTimeoutMs);
+        if (reply.Length < (_protocol == 1 ? 10 : 2)) throw new PcLinkException("The settings reply is too short.");
+        // v1 sends the settings back; v2 has to be asked for them.
+        return (reply[1] == 1, _protocol == 1 ? DeviceSettings.Parse(reply.AsSpan(2)) : ReadSettings());
     }
 
     public void Dispose()
@@ -140,7 +176,8 @@ public sealed class PcLink(ISerialLine line) : IDisposable
             {
                 if (seq != sequence || cmd != (0x80 | command)) continue; // stale reply
                 if (reply.Length == 0) throw new PcLinkException("The tester sent an empty reply.");
-                if (reply[0] != 0) throw new PcLinkException($"The tester refused the request ({Status(reply[0])}).");
+                if (reply[0] != 0)
+                    throw new PcLinkException($"The tester refused the request ({Status(reply[0])}).", reply[0]);
                 return reply;
             }
             var left = timeoutMs - (int)clock.ElapsedMilliseconds;

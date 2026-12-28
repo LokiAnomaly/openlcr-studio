@@ -145,6 +145,7 @@
                     <ComboBoxItem Content="Potentiometer"/>
                     <ComboBoxItem Content="DHT11 / DHT22 sensor"/>
                     <ComboBoxItem Content="IR remote"/>
+                    <ComboBoxItem Content="1-Wire temperature sensor"/>
                   </ComboBox>
                 </DockPanel>
                 <TextBlock x:Name="ToolHint" Style="{StaticResource Caption}" Margin="0,8,0,0"/>

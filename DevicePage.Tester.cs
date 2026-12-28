@@ -56,8 +56,8 @@ public partial class DevicePage
         if (_busy || _link is not { } link || _info is not { } info) return;
         var result = await RequestAsync(() => Tuple.Create(
             info.CanReadSettings ? link.ReadSettings() : null,
-            info.HasDiagnostics ? Diagnostics.Parse(link.ReadDiagnostics()) : null,
-            info.CanReadCalibration ? Diagnostics.ParseCalibration(link.ReadCalibration()) : null));
+            info.HasDiagnostics ? link.ReadDiagnostics() : null,
+            info.CanReadCalibration ? link.ReadCalibration() : null));
         if (result is null) return;
         var (settings, diagnostics, calibration) = result;
         _unsaved = false;

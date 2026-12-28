@@ -23,7 +23,7 @@ and is not the upstream author's flasher.
 - **Build** the firmware with LLVM, optionally with a fixed build date.
 - **Flash** the tester over USB, with progress and a confirmation step.
 - **Measure** components and Zener diodes from the PC, and export the results as CSV.
-- **Live tools** for continuity, resistance, potentiometers, DHT sensors and IR remotes.
+- **Live tools** for continuity, resistance, potentiometers, DHT and 1-Wire temperature sensors, and IR remotes.
 - **Tester settings**, battery estimate and calibration values.
 - **Check** an image without sending anything to the tester.
 - **Download** the upstream source from GitHub inside the app.
@@ -123,6 +123,7 @@ The **Live tools** tab keeps measuring until you press **Stop**:
 | Potentiometer | Wiper position, total and leg resistance, track condition |
 | DHT11 / DHT22 | Temperature, humidity and the detected pinout |
 | IR remote | Protocol, address and command of the last five buttons |
+| 1-Wire temperature (DS18B20 and similar) | Temperature, model, serial number and pinout. Needs firmware newer than v1.2.0 |
 
 **Hold** freezes a reading. Leaving the tool, disconnecting or closing the app
 stops it on the tester. Only test unpowered parts and circuits.
@@ -138,15 +139,16 @@ the calibration values. These are read only. Calibrate from the tester's own
 menu, with all sockets empty.
 
 This page does not need Python, LLVM or the firmware source. It implements
-[PC-link v1](https://github.com/lefterisgar/openlcr-p1/blob/main/docs/protocols/usb-companion.md)
-from the upstream project. It is not
+[PC-link](https://github.com/lefterisgar/openlcr-p1/blob/main/docs/protocols/usb-companion.md)
+from the upstream project: v2, used by firmware newer than v1.2.0, and v1, used
+by the v1.2.0 release. The version is chosen when you connect. It is not
 [OpenLCR Companion](https://github.com/lefterisgar/openlcr-companion), the
 upstream reference app.
 
 ## Staying compatible with upstream
 
 Building and flashing use upstream only through `tools\openlcr.py`. The Device
-page relies on PC-link v1, whose layout upstream documents as frozen. To check
+page relies on PC-link v2 (layout documented upstream as frozen) and v1. To check
 the tooling of a newer version:
 
 ```bat
