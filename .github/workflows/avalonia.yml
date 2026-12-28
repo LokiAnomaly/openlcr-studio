@@ -1,0 +1,24 @@
+name: Avalonia
+
+on:
+  push:
+    branches: [avalonia]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet publish Avalonia/OpenLcrStudio.Avalonia.csproj -c Release -r win-x64 --self-contained false -o out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenLCR-Studio-Avalonia
+          path: out
+          if-no-files-found: error

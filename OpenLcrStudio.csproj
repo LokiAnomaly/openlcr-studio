@@ -15,5 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="app.ico"/>
+    <!-- The Avalonia port has its own project. -->
+    <Compile Remove="Avalonia/**"/>
   </ItemGroup>
 </Project>
