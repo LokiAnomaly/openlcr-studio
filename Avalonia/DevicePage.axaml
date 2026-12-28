@@ -26,14 +26,14 @@
           <Button x:Name="ConnectButton" DockPanel.Dock="Right" MinWidth="120" Margin="8,0,0,0" Click="OnConnect">
             <AccessText x:Name="ConnectText" Text="_Connect"/>
           </Button>
-          <Button x:Name="RefreshButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnRefresh"
+          <Button Classes="square" x:Name="RefreshButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnRefresh"
                   AutomationProperties.Name="Refresh ports" ToolTip.Tip="Refresh ports (F5)">
             <TextBlock Classes="icon" Text="&#xE72C;"/>
           </Button>
           <ComboBox x:Name="PortList" SelectionChanged="OnSelectionChanged" AutomationProperties.Name="Tester serial port"/>
         </DockPanel>
         <DockPanel Margin="0,8,0,0">
-          <Button x:Name="EndButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Click="OnEndSession"
+          <Button x:Name="EndButton" MinWidth="120" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Click="OnEndSession"
                   ToolTip.Tip="Makes the tester leave PC Mode">
             <AccessText Text="_End PC Mode"/>
           </Button>

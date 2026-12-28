@@ -16,9 +16,23 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
-      - run: dotnet publish Avalonia/OpenLcrStudio.Avalonia.csproj -c Release -r win-x64 --self-contained false -o out
+      - name: Publish (needs .NET Desktop Runtime)
+        run: dotnet publish Avalonia/OpenLcrStudio.Avalonia.csproj -c Release -r win-x64 --self-contained false -o out/framework
+      - name: Publish (standalone)
+        run: dotnet publish Avalonia/OpenLcrStudio.Avalonia.csproj -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -o out/standalone
+      - name: Add the license, drop native debug symbols
+        run: |
+          foreach ($dir in "out/framework", "out/standalone") {
+            Remove-Item "$dir/*.pdb" -ErrorAction SilentlyContinue
+            Copy-Item LICENSE $dir
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: OpenLCR-Studio-Avalonia
-          path: out
+          path: out/framework
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenLCR-Studio-Avalonia-standalone
+          path: out/standalone
           if-no-files-found: error

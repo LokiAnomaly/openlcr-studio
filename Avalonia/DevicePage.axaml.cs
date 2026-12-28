@@ -153,7 +153,7 @@ public partial class DevicePage : UserControl
         if (result is null) return;
         _history.Insert(0, new Entry(DateTime.Now, name, result));
         History.SelectedIndex = 0;
-        History.ScrollIntoView(History.SelectedItem);
+        History.ScrollIntoView(History.SelectedItem!);
         Show(result);
         Update();
     }

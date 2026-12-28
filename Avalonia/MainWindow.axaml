@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:OpenLcrGui"
         Title="OpenLCR Studio" Icon="/app.ico" TransparencyLevelHint="Mica" Background="Transparent" TransparencyBackgroundFallback="{DynamicResource WindowFallback}" Width="960" Height="720" MinWidth="720" MinHeight="560"
         WindowStartupLocation="CenterScreen" FontSize="14"
-        KeyDown="OnPreviewKeyDown">
+ KeyDown="OnPreviewKeyDown">
   <Grid>
     <Grid x:Name="Shell">
       <Grid.ColumnDefinitions>
@@ -55,7 +55,7 @@
                 BorderThickness="1" BorderBrush="{DynamicResource CardStroke}"
                 IsVisible="False" AutomationProperties.LiveSetting="Assertive">
           <DockPanel>
-            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnDismissInfo"
+            <Button Classes="square" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnDismissInfo"
                     AutomationProperties.Name="Dismiss" ToolTip.Tip="Dismiss">
               <TextBlock Classes="icon" FontSize="12" Text="&#xE711;"/>
             </Button>
@@ -117,7 +117,7 @@
                   <TextBlock Classes="caption" Margin="0,0,0,8"
                              Text="Power it off and unplug USB. Hold ZENER/MODE, press TEST, then connect USB."/>
                   <DockPanel>
-                    <Button x:Name="RefreshButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnRefreshPorts"
+                    <Button Classes="square" x:Name="RefreshButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnRefreshPorts"
                             AutomationProperties.Name="Refresh ports" ToolTip.Tip="Refresh ports (F5)">
                       <TextBlock Classes="icon" Text="&#xE72C;"/>
                     </Button>

@@ -227,8 +227,8 @@ public partial class MainWindow : Window
         {
             var environment = new Dictionary<string, string>
             {
-                ["OPENLCR_CLANG"] = ClangPath.Text,
-                ["OPENLCR_LLD"] = LldPath.Text,
+                ["OPENLCR_CLANG"] = ClangPath.Text ?? "",
+                ["OPENLCR_LLD"] = LldPath.Text ?? "",
             };
             return await CommandLine.RunAsync((PythonPath.Text ?? "").Trim(), Root, arguments, environment, text =>
             {
@@ -291,7 +291,7 @@ public partial class MainWindow : Window
     private async void OnCheckImage(object? sender, RoutedEventArgs e)
     {
         SetBusy(true);
-        var result = await RunAsync(["flash", ImagePath.Text, "--dry-run"]);
+        var result = await RunAsync(["flash", ImagePath.Text ?? "", "--dry-run"]);
         SetBusy(false);
         if (result is null) return;
         Details.IsExpanded = true;
@@ -366,7 +366,7 @@ public partial class MainWindow : Window
         (int Code, string Output)? result;
         try
         {
-            result = await RunAsync(["flash", ImagePath.Text, "--port", port.Name, "--confirm-test-device"], output =>
+            result = await RunAsync(["flash", ImagePath.Text ?? "", "--port", port.Name, "--confirm-test-device"], output =>
             {
                 if (CommandLine.Progress(output) is not var (sent, total)) return;
                 started = true;
