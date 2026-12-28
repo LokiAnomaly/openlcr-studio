@@ -6,10 +6,12 @@
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="WindowFallback" Color="#F3F3F3"/>
           <SolidColorBrush x:Key="CardFill" Color="#B3FFFFFF"/>
           <SolidColorBrush x:Key="CardStroke" Color="#0F000000"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="WindowFallback" Color="#202020"/>
           <SolidColorBrush x:Key="CardFill" Color="#0DFFFFFF"/>
           <SolidColorBrush x:Key="CardStroke" Color="#19000000"/>
         </ResourceDictionary>
@@ -45,6 +47,9 @@
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="16"/>
       <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
     </Style>
   </Application.Styles>
 </Application>

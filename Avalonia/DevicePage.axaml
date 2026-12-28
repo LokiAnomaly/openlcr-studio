@@ -1,0 +1,228 @@
+<UserControl x:Class="OpenLcrGui.DevicePage"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <DataTemplate x:Key="ReadingRow">
+      <Grid Margin="0,2">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="200"/>
+          <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Name}"
+                   Foreground="Gray"/>
+        <TextBlock Grid.Column="1" Classes="strong" Text="{Binding Value}"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel>
+    <TextBlock Classes="title" Text="Device"/>
+
+    <Border Classes="card">
+      <StackPanel>
+        <TextBlock Classes="strong" Text="Connect to the tester"/>
+        <TextBlock Classes="caption" Margin="0,0,0,8"
+                   Text="Start the tester normally, choose Tools → PC Mode on it, then connect USB."/>
+        <DockPanel>
+          <Button x:Name="ConnectButton" DockPanel.Dock="Right" MinWidth="120" Margin="8,0,0,0" Click="OnConnect">
+            <AccessText x:Name="ConnectText" Text="_Connect"/>
+          </Button>
+          <Button x:Name="RefreshButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnRefresh"
+                  AutomationProperties.Name="Refresh ports" ToolTip.Tip="Refresh ports (F5)">
+            <TextBlock Classes="icon" Text="&#xE72C;"/>
+          </Button>
+          <ComboBox x:Name="PortList" SelectionChanged="OnSelectionChanged" AutomationProperties.Name="Tester serial port"/>
+        </DockPanel>
+        <DockPanel Margin="0,8,0,0">
+          <Button x:Name="EndButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Click="OnEndSession"
+                  ToolTip.Tip="Makes the tester leave PC Mode">
+            <AccessText Text="_End PC Mode"/>
+          </Button>
+          <TextBlock x:Name="Status" Classes="caption" VerticalAlignment="Center"
+                     AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
+    <TabControl x:Name="Tabs" Focusable="False" SelectionChanged="OnTabChanged">
+      <TabItem Header="Measure">
+        <StackPanel>
+        <Border Classes="card">
+          <StackPanel>
+            <TextBlock Classes="strong" Text="Measure"/>
+            <TextBlock Classes="caption" Margin="0,0,0,8"
+                       Text="Discharge capacitors before you insert them."/>
+            <WrapPanel>
+              <Button x:Name="ComponentButton" Classes="accent" MinWidth="160" Margin="0,0,8,0" Click="OnTestComponent">
+                <AccessText Text="Test c_omponent"/>
+              </Button>
+              <Button x:Name="ZenerButton" MinWidth="120" Click="OnTestZener">
+                <AccessText Text="Test _Zener"/>
+              </Button>
+            </WrapPanel>
+            <ProgressBar x:Name="Progress" IsIndeterminate="True" Height="4" Margin="0,12,0,0" IsVisible="False"
+                         AutomationProperties.Name="Measuring"/>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="ResultCard" Classes="card" IsVisible="False">
+          <StackPanel>
+            <TextBlock x:Name="ResultTitle" FontSize="20" FontWeight="SemiBold"
+                       AutomationProperties.LiveSetting="Polite"/>
+            <ItemsControl x:Name="ResultReadings" Margin="0,8,0,0" ItemTemplate="{StaticResource ReadingRow}"/>
+            <ItemsControl x:Name="ResultPins" Margin="0,8,0,0">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Margin="0,0,8,4" Padding="12,6" CornerRadius="4" BorderThickness="1"
+                          BorderBrush="{DynamicResource CardStroke}"
+                          Background="{DynamicResource CardFill}">
+                    <StackPanel>
+                      <TextBlock Classes="caption" Text="{Binding Number, StringFormat='Socket pin {0}'}"/>
+                      <TextBlock Classes="strong" Text="{Binding Role}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="ResultNote" Classes="caption" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="HistoryCard" Classes="card" IsVisible="False">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,8">
+              <Button DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnClear"><AccessText Text="Clear _history"/></Button>
+              <Button DockPanel.Dock="Right" Click="OnExport"><AccessText Text="E_xport CSV…"/></Button>
+              <TextBlock Classes="strong" VerticalAlignment="Center" Text="This session"/>
+            </DockPanel>
+            <ListBox x:Name="History" MaxHeight="240" BorderThickness="0" Background="Transparent"
+                    
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnHistorySelected"
+                     AutomationProperties.Name="Measurement history">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="72"/>
+                      <ColumnDefinition Width="160"/>
+                      <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="caption" VerticalAlignment="Center" Text="{Binding Time, StringFormat='{}{0:HH:mm:ss}'}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Result.Component}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Summary}" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"/>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+        </StackPanel>
+      </TabItem>
+      <TabItem Header="Live tools">
+        <Grid Margin="0,8,0,0">
+          <StackPanel>
+            <Border Classes="card">
+              <StackPanel>
+                <TextBlock Classes="strong" Text="Live tool"/>
+                <DockPanel Margin="0,8,0,0">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="StartButton" MinWidth="88" Margin="8,0,0,0" Classes="accent" Click="OnStartTool">
+                      <AccessText Text="_Start"/>
+                    </Button>
+                    <Button x:Name="HoldButton" MinWidth="88" Margin="8,0,0,0" Click="OnHoldTool">
+                      <AccessText x:Name="HoldText" Text="_Hold"/>
+                    </Button>
+                    <Button x:Name="StopButton" MinWidth="88" Margin="8,0,0,0" Click="OnStopTool">
+                      <AccessText Text="Sto_p"/>
+                    </Button>
+                  </StackPanel>
+                  <ComboBox x:Name="ToolList" SelectedIndex="0" SelectionChanged="OnToolSelected" AutomationProperties.Name="Live tool">
+                    <ComboBoxItem Content="Continuity"/>
+                    <ComboBoxItem Content="Live resistance"/>
+                    <ComboBoxItem Content="Potentiometer"/>
+                    <ComboBoxItem Content="DHT11 / DHT22 sensor"/>
+                    <ComboBoxItem Content="IR remote"/>
+                    <ComboBoxItem Content="1-Wire temperature sensor"/>
+                  </ComboBox>
+                </DockPanel>
+                <TextBlock x:Name="ToolHint" Classes="caption" Margin="0,8,0,0"/>
+                <CheckBox x:Name="BeepBox" IsChecked="True" Margin="0,8,0,0" Content="Beep on this PC when there is continuity"/>
+              </StackPanel>
+            </Border>
+
+            <Border x:Name="LiveCard" Classes="card" IsVisible="False">
+              <StackPanel>
+                <DockPanel>
+                  <Button x:Name="ClearIrButton" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnClearIr">
+                    <AccessText Text="C_lear"/>
+                  </Button>
+                  <StackPanel>
+                    <TextBlock x:Name="LiveHeadline" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"
+                              />
+                    <TextBlock x:Name="LiveStatus" AutomationProperties.LiveSetting="Polite"/>
+                  </StackPanel>
+                </DockPanel>
+                <ProgressBar x:Name="PositionBar" Maximum="100" Height="8" Margin="0,12,0,0" IsVisible="False"
+                             AutomationProperties.Name="Potentiometer position"/>
+                <ItemsControl x:Name="LiveRows" Margin="0,12,0,0" ItemTemplate="{StaticResource ReadingRow}"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Tester">
+        <StackPanel>
+          <Border Classes="card">
+            <StackPanel>
+              <TextBlock Classes="strong" Text="Settings on the tester"/>
+              <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="200"/>
+                  <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock VerticalAlignment="Center" Text="Buzzer"/>
+                <CheckBox x:Name="BuzzerBox" Grid.Column="1" Content="Enabled" Click="OnSettingEdited" AutomationProperties.Name="Buzzer"/>
+                <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Power off when idle after"/>
+                <ComboBox x:Name="AutoOffList" Grid.Row="1" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,4"
+                          SelectionChanged="OnSettingEdited" AutomationProperties.Name="Power off when idle after"/>
+                <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Continuity threshold"/>
+                <ComboBox x:Name="ContinuityList" Grid.Row="2" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,4"
+                          SelectionChanged="OnSettingEdited" AutomationProperties.Name="Continuity threshold"/>
+              </Grid>
+              <DockPanel Margin="0,12,0,0">
+                <Button x:Name="ApplyButton" DockPanel.Dock="Right" MinWidth="120" VerticalAlignment="Center" Margin="8,0,0,0"
+                        Classes="accent" Click="OnApplySettings">
+                  <AccessText Text="_Apply"/>
+                </Button>
+                <TextBlock x:Name="SettingsStatus" Classes="caption" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"/>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,8">
+                <Button x:Name="ReloadButton" DockPanel.Dock="Right" Click="OnReloadTester"><AccessText Text="_Reload"/></Button>
+                <TextBlock Classes="strong" VerticalAlignment="Center" Text="Diagnostics"/>
+              </DockPanel>
+              <ItemsControl x:Name="DiagnosticRows" ItemTemplate="{StaticResource ReadingRow}"/>
+              <TextBlock Classes="strong" Margin="0,12,0,4" Text="Calibration"/>
+              <ItemsControl x:Name="CalibrationRows" ItemTemplate="{StaticResource ReadingRow}"/>
+              <TextBlock Classes="caption" Margin="0,8,0,0"
+                         Text="Read only. To calibrate, use the tester's own menu with all sockets empty."/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </TabItem>
+    </TabControl>
+  </StackPanel>
+</UserControl>
