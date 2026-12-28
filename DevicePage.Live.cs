@@ -1,6 +1,7 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
 using OpenLcrGui.PcMode;
 
 namespace OpenLcrGui;
@@ -26,11 +27,11 @@ public partial class DevicePage
         StartButton.IsEnabled = ready;
         StopButton.IsEnabled = running;
         HoldButton.IsEnabled = running;
-        HoldButton.Visibility = SelectedTool == DeviceFunction.Ir ? Visibility.Collapsed : Visibility.Visible;
+        HoldButton.IsVisible = !(SelectedTool == DeviceFunction.Ir);
         HoldText.Text = _held ? "Resu_me" : "_Hold";
-        ClearIrButton.Visibility = SelectedTool == DeviceFunction.Ir ? Visibility.Visible : Visibility.Collapsed;
+        ClearIrButton.IsVisible = SelectedTool == DeviceFunction.Ir;
         ClearIrButton.IsEnabled = running;
-        BeepBox.Visibility = SelectedTool == DeviceFunction.Continuity ? Visibility.Visible : Visibility.Collapsed;
+        BeepBox.IsVisible = SelectedTool == DeviceFunction.Continuity;
         ToolHint.Text = SelectedTool switch
         {
             DeviceFunction.Potentiometer => "Put all three legs in the socket, in any order.",
@@ -46,23 +47,23 @@ public partial class DevicePage
             ToolHint.Text = "The firmware on this tester does not offer this tool.";
     }
 
-    private async void OnToolSelected(object sender, SelectionChangedEventArgs e)
+    private async void OnToolSelected(object? sender, SelectionChangedEventArgs e)
     {
         if (LiveCard == null) return; // raised while XAML is still loading
         await StopToolAsync();
-        LiveCard.Visibility = Visibility.Collapsed;
+        LiveCard.IsVisible = false;
         Update();
     }
 
-    private async void OnTabChanged(object sender, SelectionChangedEventArgs e)
+    private async void OnTabChanged(object? sender, SelectionChangedEventArgs e)
     {
         // Lists inside the tabs raise this event too.
-        if (e.OriginalSource != Tabs) return;
+        if (e.Source != Tabs) return;
         if (Tabs.SelectedIndex != LiveTab) await StopToolAsync();
         if (Tabs.SelectedIndex == TesterTab) await LoadTesterAsync();
     }
 
-    private async void OnStartTool(object sender, RoutedEventArgs e)
+    private async void OnStartTool(object? sender, RoutedEventArgs e)
     {
         if (_busy || _link is not { } link) return;
         ClearNotice?.Invoke();
@@ -77,12 +78,12 @@ public partial class DevicePage
         _threshold = threshold;
         _tool = tool;
         _held = false;
-        LiveCard.Visibility = Visibility.Collapsed;
+        LiveCard.IsVisible = false;
         Update();
         _ = PollAsync(link, tool, (_liveCancel = new CancellationTokenSource()).Token);
     }
 
-    private async void OnStopTool(object sender, RoutedEventArgs e) => await StopToolAsync();
+    private async void OnStopTool(object? sender, RoutedEventArgs e) => await StopToolAsync();
 
     /// <summary>Stops the running live tool, if any, so the tester releases its pins.</summary>
     public async Task StopToolAsync()
@@ -106,7 +107,7 @@ public partial class DevicePage
         _tool = null;
     }
 
-    private async void OnHoldTool(object sender, RoutedEventArgs e)
+    private async void OnHoldTool(object? sender, RoutedEventArgs e)
     {
         if (_busy || _link is not { } link || _tool == null) return;
         var hold = !_held;
@@ -115,7 +116,7 @@ public partial class DevicePage
         Update();
     }
 
-    private async void OnClearIr(object sender, RoutedEventArgs e)
+    private async void OnClearIr(object? sender, RoutedEventArgs e)
     {
         if (_busy || _link is not { } link || _tool != DeviceFunction.Ir) return;
         await CommandAsync(link.ResetIr);
@@ -151,8 +152,8 @@ public partial class DevicePage
         if (LiveStatus.Text != reading.Status) LiveStatus.Text = reading.Status; // announced to screen readers
         LiveRows.ItemsSource = reading.Rows;
         PositionBar.Value = reading.Position ?? 0;
-        PositionBar.Visibility = reading.Position is null ? Visibility.Collapsed : Visibility.Visible;
-        LiveCard.Visibility = Visibility.Visible;
+        PositionBar.IsVisible = !(reading.Position is null);
+        LiveCard.IsVisible = true;
         if (reading.Connected && BeepBox.IsChecked == true) Beep();
     }
 

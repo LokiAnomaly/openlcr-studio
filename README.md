@@ -27,7 +27,7 @@ and is not the upstream author's flasher.
 - **Tester settings**, battery estimate and calibration values.
 - **Check** an image without sending anything to the tester.
 - **Download** the upstream source from GitHub inside the app.
-- Fluent theme that follows your Windows light or dark mode and accent colour.
+- Built with [Avalonia](https://avaloniaui.net): Fluent2 theme with Mica, following your Windows light or dark mode.
 
 ## Requirements
 

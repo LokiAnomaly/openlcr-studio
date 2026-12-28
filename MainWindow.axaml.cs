@@ -1,11 +1,12 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.Input;
+using Avalonia.Media;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using Microsoft.Win32;
 
 namespace OpenLcrGui;
 
@@ -27,9 +28,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Closing += OnClosing;
         AppVersion.Text = $"OpenLCR Studio {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         Device.Notify += ShowInfo;
-        Device.ClearNotice += () => InfoBar.Visibility = Visibility.Collapsed;
+        Device.ClearNotice += () => InfoBar.IsVisible = false;
         LoadSettings();
         UseBuiltImage();
         Nav.SelectedIndex = IsProject(Root) ? 0 : 3;
@@ -37,7 +39,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) => await CheckProjectAsync();
     }
 
-    private string Root => RootPath.Text.Trim();
+    private string Root => (RootPath.Text ?? "").Trim();
 
     // ---- settings ----
 
@@ -59,7 +61,7 @@ public partial class MainWindow : Window
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
             File.WriteAllText(SettingsFile, JsonSerializer.Serialize(
-                new Settings(Root, PythonPath.Text.Trim(), ClangPath.Text.Trim(), LldPath.Text.Trim())));
+                new Settings(Root, (PythonPath.Text ?? "").Trim(), (ClangPath.Text ?? "").Trim(), (LldPath.Text ?? "").Trim())));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -79,9 +81,9 @@ public partial class MainWindow : Window
             : null;
     }
 
-    private void OnSettingsChanged(object sender, RoutedEventArgs e) => SaveSettings();
+    private void OnSettingsChanged(object? sender, RoutedEventArgs e) => SaveSettings();
 
-    private async void OnRootEdited(object sender, RoutedEventArgs e)
+    private async void OnRootEdited(object? sender, RoutedEventArgs e)
     {
         SaveSettings();
         UseBuiltImage();
@@ -99,7 +101,7 @@ public partial class MainWindow : Window
         SourceStatus.Text = "Checking…";
         try
         {
-            var result = await CommandLine.RunAsync(PythonPath.Text.Trim(), Root, ["--version"],
+            var result = await CommandLine.RunAsync((PythonPath.Text ?? "").Trim(), Root, ["--version"],
                 new Dictionary<string, string>(), _ => { });
             SourceStatus.Text = result.Code == 0 ? result.Output.Trim() : "The project tools did not run. Check Python.";
         }
@@ -109,9 +111,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnDownload(object sender, RoutedEventArgs e)
+    private async void OnDownload(object? sender, RoutedEventArgs e)
     {
-        InfoBar.Visibility = Visibility.Collapsed;
+        InfoBar.IsVisible = false;
         SetBusy(true);
         SourceStatus.Text = "Downloading…";
         try
@@ -131,7 +133,7 @@ public partial class MainWindow : Window
         await CheckProjectAsync();
     }
 
-    private void OnOpenOutput(object sender, RoutedEventArgs e)
+    private void OnOpenOutput(object? sender, RoutedEventArgs e)
     {
         var folder = Path.Combine(Root, "artifacts");
         if (!IsProject(Root) || !Directory.Exists(folder))
@@ -142,30 +144,32 @@ public partial class MainWindow : Window
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
     }
 
-    private async void OnBrowseRoot(object sender, RoutedEventArgs e)
+    private async void OnBrowseRoot(object? sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Select the OpenLCR-P1 project folder" };
-        if (dialog.ShowDialog(this) != true) return;
-        RootPath.Text = dialog.FolderName;
+        var folders = await StorageProvider.OpenFolderPickerAsync(
+            new FolderPickerOpenOptions { Title = "Select the OpenLCR-P1 project folder" });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } path) return;
+        RootPath.Text = path;
         SaveSettings();
         UseBuiltImage();
         await CheckProjectAsync();
     }
 
-    private void OnOpenProject(object sender, RoutedEventArgs e) =>
+    private void OnOpenProject(object? sender, RoutedEventArgs e) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
             "https://github.com/LokiAnomaly/openlcr-studio") { UseShellExecute = true });
 
     // ---- navigation and state ----
 
-    private void OnNavigate(object sender, SelectionChangedEventArgs e)
+    private void OnNavigate(object? sender, SelectionChangedEventArgs e)
     {
-        UIElement[] pages = [BuildPage, FlashPage, Device, SettingsPage, AboutPage];
+        if (AboutPage == null) return; // raised while XAML is still loading
+        Control[] pages = [BuildPage, FlashPage, Device, SettingsPage, AboutPage];
         for (var i = 0; i < pages.Length; i++)
-            pages[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
-        InfoBar.Visibility = Visibility.Collapsed;
+            pages[i].IsVisible = i == Nav.SelectedIndex;
+        InfoBar.IsVisible = false;
         // The Details box shows the output of the project tools, which the Device and About pages do not use.
-        Details.Visibility = Nav.SelectedIndex is 2 or 4 ? Visibility.Collapsed : Visibility.Visible;
+        Details.IsVisible = !(Nav.SelectedIndex is 2 or 4);
         if (Nav.SelectedIndex == 1 && !_busy && IsProject(Root)) _ = RefreshPortsAsync();
         if (Nav.SelectedIndex == 2) Device.RefreshPorts();
         else _ = Device.StopToolAsync(); // do not leave a tool running out of sight
@@ -186,25 +190,26 @@ public partial class MainWindow : Window
         FlashButton.IsEnabled = !_busy && PortList.SelectedItem != null && File.Exists(ImagePath.Text);
     }
 
-    private void OnSelectionChanged(object sender, RoutedEventArgs e) => UpdateButtons();
+    private void OnSelectionChanged(object? sender, RoutedEventArgs e) => UpdateButtons();
 
     private void ShowInfo(Severity severity, string title, string message)
     {
         var (kind, glyph) = severity switch
         {
-            Severity.Success => ("Success", "\uE73E"),
-            Severity.Caution => ("Caution", "\uE7BA"),
-            _ => ("Critical", "\uEA39"),
+            Severity.Success => ("#3FA34D", "\uE73E"),
+            Severity.Caution => ("#C98A00", "\uE7BA"),
+            _ => ("#E5484D", "\uEA39"),
         };
-        InfoBar.SetResourceReference(Border.BackgroundProperty, $"SystemFillColor{kind}BackgroundBrush");
-        InfoIcon.SetResourceReference(TextBlock.ForegroundProperty, $"SystemFillColor{kind}Brush");
+        var color = Color.Parse(kind);
+        InfoBar.Background = new SolidColorBrush(color, 0.15);
+        InfoIcon.Foreground = new SolidColorBrush(color);
         InfoIcon.Text = glyph;
         InfoTitle.Text = title;
         InfoMessage.Text = message;
-        InfoBar.Visibility = Visibility.Visible;
+        InfoBar.IsVisible = true;
     }
 
-    private void OnDismissInfo(object sender, RoutedEventArgs e) => InfoBar.Visibility = Visibility.Collapsed;
+    private void OnDismissInfo(object? sender, RoutedEventArgs e) => InfoBar.IsVisible = false;
 
     // ---- running the CLI ----
 
@@ -217,19 +222,19 @@ public partial class MainWindow : Window
             return null;
         }
         var soFar = "";
-        Log.AppendText($"> openlcr {string.Join(' ', arguments)}{Environment.NewLine}");
+        Log.Text += $"> openlcr {string.Join(' ', arguments)}{Environment.NewLine}";
         try
         {
             var environment = new Dictionary<string, string>
             {
-                ["OPENLCR_CLANG"] = ClangPath.Text,
-                ["OPENLCR_LLD"] = LldPath.Text,
+                ["OPENLCR_CLANG"] = ClangPath.Text ?? "",
+                ["OPENLCR_LLD"] = LldPath.Text ?? "",
             };
-            return await CommandLine.RunAsync(PythonPath.Text.Trim(), Root, arguments, environment, text =>
+            return await CommandLine.RunAsync((PythonPath.Text ?? "").Trim(), Root, arguments, environment, text =>
             {
                 soFar += text;
-                Log.AppendText(text.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", Environment.NewLine));
-                Log.ScrollToEnd();
+                Log.Text += (text.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", Environment.NewLine));
+                Log.CaretIndex = Log.Text?.Length ?? 0;
                 onOutput?.Invoke(soFar);
             });
         }
@@ -242,15 +247,15 @@ public partial class MainWindow : Window
 
     // ---- build ----
 
-    private async void OnBuild(object sender, RoutedEventArgs e)
+    private async void OnBuild(object? sender, RoutedEventArgs e)
     {
-        InfoBar.Visibility = Visibility.Collapsed;
+        InfoBar.IsVisible = false;
         SetBusy(true);
-        BuildProgress.Visibility = Visibility.Visible;
-        var date = BuildDate.Text.Trim();
+        BuildProgress.IsVisible = true;
+        var date = (BuildDate.Text ?? "").Trim();
         string[] arguments = date.Length == 0 ? ["build"] : ["build", "--build-date", date];
         var result = await RunAsync(arguments);
-        BuildProgress.Visibility = Visibility.Collapsed;
+        BuildProgress.IsVisible = false;
         SetBusy(false);
         if (result is null) return;
         if (result.Value.Code == 0)
@@ -269,21 +274,24 @@ public partial class MainWindow : Window
 
     private void UseBuiltImage() => ImagePath.Text = Path.Combine(Root, "artifacts", "openlcr.bin");
 
-    private void OnUseBuilt(object sender, RoutedEventArgs e) => UseBuiltImage();
+    private void OnUseBuilt(object? sender, RoutedEventArgs e) => UseBuiltImage();
 
-    private void OnUseStock(object sender, RoutedEventArgs e) =>
+    private void OnUseStock(object? sender, RoutedEventArgs e) =>
         ImagePath.Text = Path.Combine(Root, "APP_LCR-P1-EN_V1.2.0_261111.bin");
 
-    private void OnBrowseImage(object sender, RoutedEventArgs e)
+    private async void OnBrowseImage(object? sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Firmware (*.bin;*.zip)|*.bin;*.zip" };
-        if (dialog.ShowDialog(this) == true) ImagePath.Text = dialog.FileName;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            FileTypeFilter = [new FilePickerFileType("Firmware") { Patterns = ["*.bin", "*.zip"] }],
+        });
+        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) ImagePath.Text = path;
     }
 
-    private async void OnCheckImage(object sender, RoutedEventArgs e)
+    private async void OnCheckImage(object? sender, RoutedEventArgs e)
     {
         SetBusy(true);
-        var result = await RunAsync(["flash", ImagePath.Text, "--dry-run"]);
+        var result = await RunAsync(["flash", ImagePath.Text ?? "", "--dry-run"]);
         SetBusy(false);
         if (result is null) return;
         Details.IsExpanded = true;
@@ -291,7 +299,7 @@ public partial class MainWindow : Window
         else ShowInfo(Severity.Critical, "Image rejected", "See Details. Nothing was sent to the tester.");
     }
 
-    private async void OnRefreshPorts(object sender, RoutedEventArgs e) => await RefreshPortsAsync();
+    private async void OnRefreshPorts(object? sender, RoutedEventArgs e) => await RefreshPortsAsync();
 
     private async Task RefreshPortsAsync()
     {
@@ -313,7 +321,7 @@ public partial class MainWindow : Window
 
     // ---- flash ----
 
-    private void OnAskFlash(object sender, RoutedEventArgs e)
+    private void OnAskFlash(object? sender, RoutedEventArgs e)
     {
         if (PortList.SelectedItem is not SerialPortChoice port) return;
         if (Device.IsBusy)
@@ -325,23 +333,23 @@ public partial class MainWindow : Window
         DialogText.Text = $"{Path.GetFileName(ImagePath.Text)} will be written to {port.Name}. "
             + "Calibration and settings are erased. Do not unplug the tester during the transfer.";
         Confirm.IsChecked = false;
-        InfoBar.Visibility = Visibility.Collapsed;
+        InfoBar.IsVisible = false;
         Shell.IsEnabled = false; // keeps keyboard focus inside the dialog
-        Dialog.Visibility = Visibility.Visible;
+        Dialog.IsVisible = true;
         CancelButton.Focus();
     }
 
-    private void OnConfirmChanged(object sender, RoutedEventArgs e) => ConfirmButton.IsEnabled = Confirm.IsChecked == true;
+    private void OnConfirmChanged(object? sender, RoutedEventArgs e) => ConfirmButton.IsEnabled = Confirm.IsChecked == true;
 
     private void CloseDialog()
     {
-        Dialog.Visibility = Visibility.Collapsed;
+        Dialog.IsVisible = false;
         Shell.IsEnabled = true;
     }
 
-    private void OnCancelDialog(object sender, RoutedEventArgs e) => CloseDialog();
+    private void OnCancelDialog(object? sender, RoutedEventArgs e) => CloseDialog();
 
-    private async void OnFlash(object sender, RoutedEventArgs e)
+    private async void OnFlash(object? sender, RoutedEventArgs e)
     {
         CloseDialog();
         if (Confirm.IsChecked != true || PortList.SelectedItem is not SerialPortChoice port) return;
@@ -350,7 +358,7 @@ public partial class MainWindow : Window
         SetBusy(true);
         FlashProgress.Value = 0;
         FlashProgress.IsIndeterminate = true;
-        FlashProgress.Visibility = Visibility.Visible;
+        FlashProgress.IsVisible = true;
         FlashStatus.Text = "Starting. Do not unplug the tester.";
         SetThreadExecutionState(EsContinuous | EsSystemRequired); // no sleep mid-transfer
 
@@ -358,7 +366,7 @@ public partial class MainWindow : Window
         (int Code, string Output)? result;
         try
         {
-            result = await RunAsync(["flash", ImagePath.Text, "--port", port.Name, "--confirm-test-device"], output =>
+            result = await RunAsync(["flash", ImagePath.Text ?? "", "--port", port.Name, "--confirm-test-device"], output =>
             {
                 if (CommandLine.Progress(output) is not var (sent, total)) return;
                 started = true;
@@ -374,7 +382,7 @@ public partial class MainWindow : Window
         {
             SetThreadExecutionState(EsContinuous);
             _flashing = false;
-            FlashProgress.Visibility = Visibility.Collapsed;
+            FlashProgress.IsVisible = false;
             FlashStatus.Text = "Erases calibration and settings.";
             SetBusy(false);
         }
@@ -397,14 +405,14 @@ public partial class MainWindow : Window
 
     // ---- window ----
 
-    private async void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    private async void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.F5 && Nav.SelectedIndex == 2)
         {
             e.Handled = true;
             Device.RefreshPorts();
         }
-        else if (e.Key == Key.F5 && !_busy && Nav.SelectedIndex == 1 && Dialog.Visibility != Visibility.Visible)
+        else if (e.Key == Key.F5 && !_busy && Nav.SelectedIndex == 1 && !Dialog.IsVisible)
         {
             e.Handled = true;
             await RefreshPortsAsync();

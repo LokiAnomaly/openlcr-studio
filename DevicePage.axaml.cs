@@ -1,10 +1,10 @@
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Windows;
-using System.Windows.Controls;
-using Microsoft.Win32;
 using OpenLcrGui.PcMode;
 
 namespace OpenLcrGui;
@@ -69,7 +69,7 @@ public partial class DevicePage : UserControl
         _liveCancel?.Cancel();
         _tool = null;
         _held = false;
-        LiveCard.Visibility = Visibility.Collapsed; // never leave an old reading looking live
+        LiveCard.IsVisible = false; // never leave an old reading looking live
         ForgetTester();
         _link?.Dispose();
         _link = null;
@@ -87,17 +87,17 @@ public partial class DevicePage : UserControl
         EndButton.IsEnabled = !_busy && connected;
         ComponentButton.IsEnabled = !_busy && _info?.CanTestComponents == true;
         ZenerButton.IsEnabled = !_busy && _info?.CanTestZener == true;
-        Progress.Visibility = _busy && connected ? Visibility.Visible : Visibility.Collapsed;
-        HistoryCard.Visibility = _history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Progress.IsVisible = _busy && connected;
+        HistoryCard.IsVisible = _history.Count > 0;
         UpdateToolControls();
         UpdateTesterControls();
     }
 
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e) => Update();
+    private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e) => Update();
 
-    private void OnRefresh(object sender, RoutedEventArgs e) => RefreshPorts();
+    private void OnRefresh(object? sender, RoutedEventArgs e) => RefreshPorts();
 
-    private async void OnConnect(object sender, RoutedEventArgs e)
+    private async void OnConnect(object? sender, RoutedEventArgs e)
     {
         ClearNotice?.Invoke();
         if (_link != null)
@@ -139,10 +139,10 @@ public partial class DevicePage : UserControl
         if (Tabs.SelectedIndex == TesterTab) await LoadTesterAsync();
     }
 
-    private async void OnTestComponent(object sender, RoutedEventArgs e) =>
+    private async void OnTestComponent(object? sender, RoutedEventArgs e) =>
         await TestAsync("Component", link => link.TestComponent());
 
-    private async void OnTestZener(object sender, RoutedEventArgs e) =>
+    private async void OnTestZener(object? sender, RoutedEventArgs e) =>
         await TestAsync("Zener", link => link.TestZener());
 
     private async Task TestAsync(string name, Func<PcLink, Measurement> test)
@@ -153,12 +153,12 @@ public partial class DevicePage : UserControl
         if (result is null) return;
         _history.Insert(0, new Entry(DateTime.Now, name, result));
         History.SelectedIndex = 0;
-        History.ScrollIntoView(History.SelectedItem);
+        History.ScrollIntoView(History.SelectedItem!);
         Show(result);
         Update();
     }
 
-    private async void OnEndSession(object sender, RoutedEventArgs e)
+    private async void OnEndSession(object? sender, RoutedEventArgs e)
     {
         if (_busy || _link is not { } link) return;
         ClearNotice?.Invoke();
@@ -207,30 +207,31 @@ public partial class DevicePage : UserControl
         ResultReadings.ItemsSource = result.Readings;
         ResultPins.ItemsSource = result.Pins;
         ResultNote.Text = result.Note ?? "";
-        ResultNote.Visibility = result.Note is null ? Visibility.Collapsed : Visibility.Visible;
-        ResultCard.Visibility = Visibility.Visible;
+        ResultNote.IsVisible = !(result.Note is null);
+        ResultCard.IsVisible = true;
     }
 
-    private void OnHistorySelected(object sender, SelectionChangedEventArgs e)
+    private void OnHistorySelected(object? sender, SelectionChangedEventArgs e)
     {
         if (History.SelectedItem is Entry entry) Show(entry.Result);
     }
 
-    private void OnClear(object sender, RoutedEventArgs e)
+    private void OnClear(object? sender, RoutedEventArgs e)
     {
         _history.Clear();
-        ResultCard.Visibility = Visibility.Collapsed;
+        ResultCard.IsVisible = false;
         Update();
     }
 
-    private void OnExport(object sender, RoutedEventArgs e)
+    private async void OnExport(object? sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog
+        var picked = await TopLevel.GetTopLevel(this)!.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Filter = "CSV (*.csv)|*.csv",
-            FileName = $"openlcr-{DateTime.Now:yyyy-MM-dd-HHmm}.csv",
-        };
-        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+            SuggestedFileName = $"openlcr-{DateTime.Now:yyyy-MM-dd-HHmm}.csv",
+            DefaultExtension = "csv",
+            FileTypeChoices = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }],
+        });
+        if (picked?.TryGetLocalPath() is not { } fileName) return;
 
         // The Windows list separator, so Excel splits the columns in every locale.
         var separator = CultureInfo.CurrentCulture.TextInfo.ListSeparator;
@@ -247,8 +248,8 @@ public partial class DevicePage : UserControl
                 entry.Result.Note ?? "");
         try
         {
-            File.WriteAllText(dialog.FileName, text.ToString(), new UTF8Encoding(true));
-            Notify?.Invoke(Severity.Success, "History exported", dialog.FileName);
+            File.WriteAllText(fileName, text.ToString(), new UTF8Encoding(true));
+            Notify?.Invoke(Severity.Success, "History exported", fileName);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -1,0 +1,241 @@
+<Window x:Class="OpenLcrGui.MainWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OpenLcrGui"
+        Title="OpenLCR Studio" Icon="/app.ico" TransparencyLevelHint="Mica" Background="Transparent" TransparencyBackgroundFallback="{DynamicResource WindowFallback}" Width="960" Height="720" MinWidth="720" MinHeight="560"
+        WindowStartupLocation="CenterScreen" FontSize="14"
+ KeyDown="OnPreviewKeyDown">
+  <Grid>
+    <Grid x:Name="Shell">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="200"/>
+        <ColumnDefinition/>
+      </Grid.ColumnDefinitions>
+
+      <!-- Navigation pane -->
+      <ListBox x:Name="Nav" Margin="4,8" BorderThickness="0" Background="Transparent"
+               SelectionChanged="OnNavigate" AutomationProperties.Name="Pages">
+        <ListBoxItem AutomationProperties.Name="Build">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="icon" Text="&#xE90F;" Margin="0,0,12,0"/><TextBlock Text="Build"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="Flash">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="icon" Text="&#xE945;" Margin="0,0,12,0"/><TextBlock Text="Flash"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="Device">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="icon" Text="&#xE772;" Margin="0,0,12,0"/><TextBlock Text="Device"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="Settings">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="icon" Text="&#xE713;" Margin="0,0,12,0"/><TextBlock Text="Settings"/>
+          </StackPanel>
+        </ListBoxItem>
+        <ListBoxItem AutomationProperties.Name="About">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="icon" Text="&#xE946;" Margin="0,0,12,0"/><TextBlock Text="About"/>
+          </StackPanel>
+        </ListBoxItem>
+      </ListBox>
+
+      <DockPanel Grid.Column="1" Margin="24,16,24,16">
+        <!-- Command output, shared by all pages -->
+        <Expander x:Name="Details" DockPanel.Dock="Bottom" Header="Details" HorizontalAlignment="Stretch" Margin="0,8,0,0">
+          <TextBox x:Name="Log" Height="160" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                   AutomationProperties.Name="Command output"/>
+        </Expander>
+
+        <!-- InfoBar -->
+        <Border x:Name="InfoBar" DockPanel.Dock="Bottom" CornerRadius="4" Padding="16,12" Margin="0,8,0,0"
+                BorderThickness="1" BorderBrush="{DynamicResource CardStroke}"
+                IsVisible="False" AutomationProperties.LiveSetting="Assertive">
+          <DockPanel>
+            <Button Classes="square" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnDismissInfo"
+                    AutomationProperties.Name="Dismiss" ToolTip.Tip="Dismiss">
+              <TextBlock Classes="icon" FontSize="12" Text="&#xE711;"/>
+            </Button>
+            <TextBlock x:Name="InfoIcon" DockPanel.Dock="Left" Classes="icon" VerticalAlignment="Top" Margin="0,2,12,0"/>
+            <StackPanel Margin="0,0,12,0">
+              <TextBlock x:Name="InfoTitle" Classes="strong"/>
+              <TextBlock x:Name="InfoMessage"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <Grid MaxWidth="720" Margin="0,0,12,0">
+            <!-- Build page -->
+            <StackPanel x:Name="BuildPage">
+              <TextBlock Classes="title" Text="Build firmware"/>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Build date (optional)"/>
+                  <TextBlock Classes="caption" Margin="0,0,0,8"
+                             Text="Pin the date for a reproducible image, for example Dec 22 2026."/>
+                  <TextBox x:Name="BuildDate" AutomationProperties.Name="Build date"/>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <DockPanel>
+                  <Button x:Name="BuildButton" DockPanel.Dock="Right" Classes="accent" MinWidth="120" VerticalAlignment="Center" Click="OnBuild"><AccessText Text="_Build"/></Button>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="strong" Text="Output"/>
+                    <TextBlock Classes="caption" Text="artifacts\openlcr.bin in the project folder"/>
+                    <Button HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnOpenOutput">
+                      <AccessText Text="_Open folder"/>
+                    </Button>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <ProgressBar x:Name="BuildProgress" IsIndeterminate="True" Height="4" IsVisible="False"
+                           AutomationProperties.Name="Building"/>
+            </StackPanel>
+
+            <!-- Flash page -->
+            <StackPanel x:Name="FlashPage" IsVisible="False">
+              <TextBlock Classes="title" Text="Flash device"/>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Firmware image"/>
+                  <TextBox x:Name="ImagePath" Margin="0,8" TextChanged="OnSelectionChanged" AutomationProperties.Name="Firmware image path"/>
+                  <WrapPanel>
+                    <Button Margin="0,0,8,0" Click="OnBrowseImage"><AccessText Text="B_rowse…"/></Button>
+                    <Button Margin="0,0,8,0" Click="OnUseBuilt"><AccessText Text="Use built _image"/></Button>
+                    <Button Margin="0,0,8,0" Click="OnUseStock"><AccessText Text="Use _stock firmware"/></Button>
+                    <Button x:Name="CheckButton" Click="OnCheckImage"><AccessText Text="_Check image"/></Button>
+                  </WrapPanel>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Put the tester into upgrade mode"/>
+                  <TextBlock Classes="caption" Margin="0,0,0,8"
+                             Text="Power it off and unplug USB. Hold ZENER/MODE, press TEST, then connect USB."/>
+                  <DockPanel>
+                    <Button Classes="square" x:Name="RefreshButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnRefreshPorts"
+                            AutomationProperties.Name="Refresh ports" ToolTip.Tip="Refresh ports (F5)">
+                      <TextBlock Classes="icon" Text="&#xE72C;"/>
+                    </Button>
+                    <ComboBox x:Name="PortList" SelectionChanged="OnSelectionChanged" AutomationProperties.Name="Serial port"/>
+                  </DockPanel>
+                  <TextBlock x:Name="PortHint" Classes="caption" Margin="0,4,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel>
+                  <DockPanel>
+                    <Button x:Name="FlashButton" DockPanel.Dock="Right" Classes="accent" MinWidth="120" VerticalAlignment="Center" Click="OnAskFlash"><AccessText Text="_Flash…"/></Button>
+                    <StackPanel Margin="0,0,16,0">
+                      <TextBlock Classes="strong" Text="Write to the tester"/>
+                      <TextBlock x:Name="FlashStatus" Classes="caption" Text="Erases calibration and settings."
+                                 AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <ProgressBar x:Name="FlashProgress" Height="4" Margin="0,12,0,0" IsVisible="False"
+                               AutomationProperties.Name="Flash progress"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <local:DevicePage x:Name="Device" IsVisible="False"/>
+
+            <!-- Settings page -->
+            <StackPanel x:Name="SettingsPage" IsVisible="False">
+              <TextBlock Classes="title" Text="Settings"/>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Project folder"/>
+                  <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnBrowseRoot"><AccessText Text="B_rowse…"/></Button>
+                    <TextBox x:Name="RootPath" AutomationProperties.Name="Project folder" LostFocus="OnRootEdited"/>
+                  </DockPanel>
+                  <TextBlock x:Name="SourceStatus" Classes="caption" Margin="0,4,0,8"
+                             AutomationProperties.LiveSetting="Polite"/>
+                  <Button x:Name="DownloadButton" HorizontalAlignment="Left" Click="OnDownload">
+                    <AccessText Text="_Download latest from GitHub"/>
+                  </Button>
+                  <TextBlock Classes="caption" Margin="0,4,0,0"
+                             Text="Gets lefterisgar/openlcr-p1 into a new folder. Its Python tools run on your PC."/>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Python 3.11 or newer"/>
+                  <TextBlock Classes="caption" Margin="0,0,0,8" Text="A command on PATH (py or python) or the full path to python.exe."/>
+                  <TextBox x:Name="PythonPath" AutomationProperties.Name="Python" LostFocus="OnSettingsChanged"/>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="LLVM (optional)"/>
+                  <TextBlock Classes="caption" Margin="0,0,0,8" Text="Leave empty to find clang and ld.lld automatically."/>
+                  <TextBlock Classes="caption" Text="clang.exe"/>
+                  <TextBox x:Name="ClangPath" Margin="0,4,0,8" AutomationProperties.Name="Path to clang.exe" LostFocus="OnSettingsChanged"/>
+                  <TextBlock Classes="caption" Text="ld.lld.exe"/>
+                  <TextBox x:Name="LldPath" Margin="0,4,0,0" AutomationProperties.Name="Path to ld.lld.exe" LostFocus="OnSettingsChanged"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- About page -->
+            <StackPanel x:Name="AboutPage" IsVisible="False">
+              <TextBlock Classes="title" Text="About"/>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock x:Name="AppVersion" Classes="strong"/>
+                  <TextBlock Classes="caption" Text="Build, flash and measure app for OpenLCR-P1 firmware on the FNIRSI LCR-P1"/>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Made by Loki &#x394;&#x2207;&#x394; (LokiAnomaly)"/>
+                  <TextBlock Classes="caption" Text="Copyright © 2026 LokiAnomaly. Open source (GPL-3.0-or-later), without any warranty. Not affiliated with FNIRSI."/>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Firmware"/>
+                  <TextBlock Classes="caption" Text="OpenLCR-P1 is a separate project by Lefteris Garyfalakis under the MIT license."/>
+                </StackPanel>
+              </Border>
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="strong" Text="Project"/>
+                  <TextBlock Classes="caption" Margin="0,0,0,8" Text="Source code, releases and issue tracker"/>
+                  <Button HorizontalAlignment="Left" Classes="accent" Click="OnOpenProject"
+                          AutomationProperties.Name="Open the project on GitHub" Content="github.com/LokiAnomaly/openlcr-studio"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+
+    <!-- ContentDialog: confirmation before writing to the device -->
+    <Grid x:Name="Dialog" IsVisible="False" Background="#66000000">
+      <Border MaxWidth="480" Margin="24" VerticalAlignment="Center" CornerRadius="8" Padding="24"
+              Background="{DynamicResource WindowFallback}"
+              BorderBrush="{DynamicResource CardStroke}" BorderThickness="1" BoxShadow="0 8 32 0 #4D000000">
+        <StackPanel>
+          <TextBlock FontSize="20" FontWeight="SemiBold" Text="Flash this tester?"/>
+          <TextBlock x:Name="DialogText" Margin="0,12"/>
+          <CheckBox x:Name="Confirm" IsCheckedChanged="OnConfirmChanged">
+            <TextBlock TextWrapping="Wrap" Text="This is my LCR-P1 in upgrade mode, and I am prepared to recover it."/>
+          </CheckBox>
+          <UniformGrid Columns="2" Margin="0,24,0,0">
+            <Button x:Name="ConfirmButton" Content="Flash" Margin="0,0,4,0" HorizontalAlignment="Stretch"
+                    Classes="accent" IsEnabled="False" Click="OnFlash"/>
+            <Button x:Name="CancelButton" Content="Cancel" Margin="4,0,0,0" HorizontalAlignment="Stretch"
+                    IsDefault="True" IsCancel="True" Click="OnCancelDialog"/>
+          </UniformGrid>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

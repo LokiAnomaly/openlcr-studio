@@ -1,4 +1,6 @@
-using System.Windows;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using OpenLcrGui.PcMode;
 
 namespace OpenLcrGui;
@@ -42,14 +44,14 @@ public partial class DevicePage
         UpdateTesterControls();
     }
 
-    private void OnSettingEdited(object sender, RoutedEventArgs e)
+    private void OnSettingEdited(object? sender, RoutedEventArgs e)
     {
         if (_saved == null) return;
         SettingsStatus.Text = Edited == _saved ? "" : "Not applied yet.";
         UpdateTesterControls();
     }
 
-    private async void OnReloadTester(object sender, RoutedEventArgs e) => await LoadTesterAsync();
+    private async void OnReloadTester(object? sender, RoutedEventArgs e) => await LoadTesterAsync();
 
     private async Task LoadTesterAsync()
     {
@@ -67,7 +69,7 @@ public partial class DevicePage
         SettingsStatus.Text = "";
     }
 
-    private async void OnApplySettings(object sender, RoutedEventArgs e)
+    private async void OnApplySettings(object? sender, RoutedEventArgs e)
     {
         if (_busy || _link is not { } link || _saved == null) return;
         ClearNotice?.Invoke();
